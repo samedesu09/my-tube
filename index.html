@@ -291,12 +291,12 @@ async function loadAll(){
   const chs = folders.map(f => ({ id: f.id, name: f.name })), lists = await Promise.all([r].concat(chs.map(c => c.id)).map(id => gq("'" + id + "' in parents and trashed=false and (mimeType contains 'video/' or mimeType contains 'image/')", VF + ",parents")));
   const vids = [], other = { id: r, name: "その他", other: true };
   lists.forEach((fs, i) => { const ch = i === 0 ? other : chs[i - 1];
-    fs.forEach(f => { if (/^image\//.test(f.mimeType)) { if (i > 0 && /^(icon|アイコン)\./i.test(f.name)) ch.iconId = f.id, ch.iconLink = f.thumbnailLink; return; }
+    fs.forEach(f => { if (/^image\//.test(f.mimeType)) { if (i > 0 && /^(icon|アイコン)\./i.test(f.name)) ch.iconId = f.id, ch.iconLink = f.thumbnailLink; else if (i > 0 && /^(header|banner|ヘッダー)\./i.test(f.name)) ch.banId = f.id, ch.banLink = f.thumbnailLink; return; }
       const m = f.videoMediaMetadata || {}; vids.push({ id: f.id, name: f.name, mime: f.mimeType, size: +f.size || 0, t: f.createdTime, dur: m.durationMillis ? m.durationMillis / 1000 : 0, w: m.width || 0, h: m.height || 0, tl: f.thumbnailLink || "", ch: ch }); }); });
   CH = chs.concat(vids.some(v => v.ch === other) ? [other] : []); VID = vids.sort((a, b) => (b.t || "").localeCompare(a.t || "")); BYID = {}; VID.forEach(v => BYID[v.id] = v);
   CH.forEach(c => { c.vids = VID.filter(v => v.ch === c); c.last = c.vids.length ? c.vids[0].t : ""; });
   try { localStorage.setItem("mt_cache", JSON.stringify({ ch: CH.map(c => ({ id: c.id, name: c.name, other: !!c.other, iconLink: c.iconLink || "" })), v: VID.map(v => Object.assign({}, v, { ch: v.ch.id, tl: "" })) })); } catch (e) {}
-  CH.forEach(c => { if (c.iconLink && !c.icon) iconOf(c); });
+  CH.forEach(c => { if (c.iconLink && !c.icon) iconOf(c); if (c.banLink && !c.ban) banOf(c); });
 }
 function loadCache(){ try { const c = JSON.parse(localStorage.getItem("mt_cache") || "null"); if (!c) return false; CH = c.ch; const m = {}; CH.forEach(x => m[x.id] = x);
   VID = c.v.map(v => Object.assign(v, { ch: m[v.ch] || { name: "?" } })); BYID = {}; VID.forEach(v => BYID[v.id] = v); CH.forEach(x => { x.vids = VID.filter(v => v.ch === x); x.last = x.vids.length ? x.vids[0].t : ""; }); return VID.length > 0; } catch (e) { return false; } }
@@ -332,6 +332,8 @@ async function genPump(){ if (genBusy || !genQ.length || !SWOK) return; genBusy 
 function refreshDur(id){ const d = durOf(BYID[id] || {}); if (!d) return; document.querySelectorAll('[data-th="' + id + '"]').forEach(el => { const p = el.parentNode; if (p && !p.querySelector(".dur")) p.insertAdjacentHTML("beforeend", '<span class="dur">' + fmt(d) + "</span>"); }); }
 async function iconOf(c){ try { const k = "i_" + c.iconId, cached = await IDB.get(k); if (cached) { c.icon = cached; return; }
   const r = await fetch(c.iconLink.replace(/=s\d+$/, "=s240"), { headers: { Authorization: "Bearer " + (await token()) } }); if (r.ok) { c.icon = await blobUrl(await r.blob()); IDB.put(k, c.icon); route(); } } catch (e) {} }
+async function banOf(c){ try { const k = "b_" + c.banId, cached = await IDB.get(k); if (cached) { c.ban = cached; if (PAGE === "c") route(); return; }
+  const r = await fetch(c.banLink.replace(/=s\d+$/, "=s1600"), { headers: { Authorization: "Bearer " + (await token()) } }); if (r.ok) { c.ban = await blobUrl(await r.blob()); IDB.put(k, c.ban); if (PAGE === "c") route(); } } catch (e) {} }
 const streamUrl = v => "stream/" + v.id + "?" + qs({ s: v.size || 0, m: v.mime || "" });
 
 // ===== 部品 =====
@@ -369,7 +371,7 @@ function pageChannels(){ const chs = CH.slice().sort((a, b) => (b.last || "").lo
 function pageChannel(id){ const c = CH.find(x => x.id === id); if (!c) return '<div class="empty"><b>チャンネルが見つからないよ</b></div>';
   let list = c.vids.slice(); if (chSort === "old") list.reverse(); else if (chSort === "pop") list.sort((a, b) => ((ST.cnt || {})[b.id] || 0) - ((ST.cnt || {})[a.id] || 0));
   const total = list.reduce((s, v) => s + durOf(v), 0);
-  return '<div class="cban" style="--cbg:linear-gradient(120deg,hsl(' + hue(c.name) + ',55%,28%),hsl(' + (hue(c.name) + 40) + ',60%,16%))"></div><div class="chd">' + avatar(c) + "<div><h1>" + esc(c.name) + '</h1><div class="vs">動画 ' + c.vids.length + " 本" + (total ? "・合計 " + fmt(total) : "") + '</div></div></div><div class="tabs">' + [["new", "新しい順"], ["pop", "よく見た順"], ["old", "古い順"]].map(t => '<button data-sort="' + t[0] + '" class="' + (chSort === t[0] ? "on" : "") + '">' + t[1] + "</button>").join("") + '</div><div class="grid">' + list.map(v => card(v)).join("") + "</div>"; }
+  return '<div class="cban" style="--cbg:' + (c.ban ? 'url(' + c.ban + ') center/cover,' : '') + 'linear-gradient(120deg,hsl(' + hue(c.name) + ',55%,28%),hsl(' + (hue(c.name) + 40) + ',60%,16%))"></div><div class="chd">' + avatar(c) + "<div><h1>" + esc(c.name) + '</h1><div class="vs">動画 ' + c.vids.length + " 本" + (total ? "・合計 " + fmt(total) : "") + '</div></div></div><div class="tabs">' + [["new", "新しい順"], ["pop", "よく見た順"], ["old", "古い順"]].map(t => '<button data-sort="' + t[0] + '" class="' + (chSort === t[0] ? "on" : "") + '">' + t[1] + "</button>").join("") + '</div><div class="grid">' + list.map(v => card(v)).join("") + "</div>"; }
 function pageList(kind, id){
   let h = "", vs = [], q = "";
   if (kind === "history") { h = "履歴"; vs = ST.hist.map(x => BYID[x.id]).filter(Boolean); }
@@ -494,7 +496,7 @@ $("sform").onsubmit = e => { e.preventDefault(); const s = $("q").value.trim(); 
 $("sShow").onclick = () => { $("sbar").classList.add("open"); setTimeout(() => $("q").focus(), 30); };
 $("sBack").onclick = () => $("sbar").classList.remove("open");
 $("bUp").onclick = () => tokValid() ? upDialog() : token().then(upDialog);
-$("bMe").onclick = () => { if (!tokValid()) { $("login").classList.add("on"); return; } dlg('<h2>アカウント</h2><div class="vs" style="line-height:1.9">動画は Google ドライブの「My Tube」フォルダから読み込んでいるよ。<br>配信者さんの名前のフォルダを作って動画を入れると、チャンネルになるよ。<br>フォルダに「icon.jpg」という画像を入れると、チャンネルのアイコンになるよ。</div><div class="btns"><button id="dSync">最新の状態に更新</button><button class="pri" id="dClose">閉じる</button></div>'); $("dClose").onclick = closeDlg; $("dSync").onclick = () => { closeDlg(); refresh(); }; };
+$("bMe").onclick = () => { if (!tokValid()) { $("login").classList.add("on"); return; } dlg('<h2>アカウント</h2><div class="vs" style="line-height:1.9">動画は Google ドライブの「My Tube」フォルダから読み込んでいるよ。<br>配信者さんの名前のフォルダを作って動画を入れると、チャンネルになるよ。<br>フォルダに「icon.jpg」という画像を入れると、チャンネルのアイコンになるよ。<br>「header.jpg」という画像を入れると、チャンネルページの上のヘッダーになるよ。</div><div class="btns"><button id="dSync">最新の状態に更新</button><button class="pri" id="dClose">閉じる</button></div>'); $("dClose").onclick = closeDlg; $("dSync").onclick = () => { closeDlg(); refresh(); }; };
 async function refresh(){ toast("ドライブを読みこみ中…", 8000); try { await pullState(); await loadAll(); toast("最新の状態にしたよ"); } catch (e) { toast("読みこめなかったよ（" + e.message + "）", 4000); } route(); }
 
 // ===== はじめる =====
