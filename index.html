@@ -166,6 +166,15 @@ main{padding:calc(var(--hd) + env(safe-area-inset-top)) 24px 40px calc(var(--sb)
 .zoom{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--sub)}
 .zoom input{flex:1;accent-color:#3ea6ff}
 @media(max-width:790px){.edbar{margin:0 12px 0}}
+.chat{display:flex;flex-direction:column;border:1px solid #3a3a3a;border-radius:12px;overflow:hidden;height:min(600px,70vh);margin-bottom:16px;position:relative;background:#0f0f0f}
+.chh{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #3a3a3a;font-size:15px}
+.chh button{border:0;background:none;color:var(--sub);font-size:22px;cursor:pointer;line-height:1;padding:0 4px}
+.chl{flex:1;overflow-y:auto;padding:8px 14px;font-size:13px;line-height:1.65;overscroll-behavior:contain}
+.cm{padding:2px 0;word-break:break-word}.cm b{margin-right:8px;font-weight:600}.cm img{height:24px;vertical-align:middle;margin:0 1px}
+.chm{color:var(--sub);padding:16px 0;text-align:center}
+.chnew{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);border:0;border-radius:16px;padding:6px 14px;background:#3ea6ff;color:#0f0f0f;font-weight:700;cursor:pointer;display:none;white-space:nowrap}.chnew.on{display:block}
+@media(max-width:1016px){.chat{height:42vh;margin:12px 0 4px}}
+@media(max-width:790px){.chat{border-radius:0;border-left:0;border-right:0;margin:0}}
 .dlg{background:#212121;border-radius:12px;width:100%;max-width:440px;max-height:86vh;overflow-y:auto;padding:20px}
 .dlg h2{margin:0 0 14px;font-size:18px}
 .dlg label{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
@@ -225,6 +234,7 @@ const HUES = [340, 280, 200, 160, 30, 0, 250, 190];
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return HUES[h % HUES.length]; };
 function avatar(ch, cls){ const c = ch || { name: "?" }; return '<div class="av ' + (cls || "") + '" data-av="' + esc(c.id || "") + '" style="background:hsl(' + hue(c.name) + ',55%,42%)">' + (c.icon ? '<img src="' + c.icon + '" alt="">' : esc(c.name.slice(0, 1))) + "</div>"; }
 const IC = {
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
   cam: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   home: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 21V10.1l8-6.1 8 6.1V21h-6v-6h-4v6z"/></svg>',
   ch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 2l4 4 4-4M10 10v6l5-3z"/></svg>',
@@ -304,11 +314,12 @@ async function pushState(){ if (pushing || !tokValid()) return; pushing = true; 
 async function loadAll(){
   const r = await rootId(), VF = "id,name,mimeType,size,createdTime,thumbnailLink,videoMediaMetadata(durationMillis,width,height),modifiedTime";
   const folders = (await gq("'" + r + "' in parents and mimeType='" + FOLDER + "' and trashed=false", "id,name", "name")).filter(f => f.name.charAt(0) !== ".");
-  const chs = folders.map(f => ({ id: f.id, name: f.name })), lists = await Promise.all([r].concat(chs.map(c => c.id)).map(id => gq("'" + id + "' in parents and trashed=false and (mimeType contains 'video/' or mimeType contains 'image/')", VF + ",parents")));
-  const vids = [], other = { id: r, name: "その他", other: true };
+  const chs = folders.map(f => ({ id: f.id, name: f.name })), lists = await Promise.all([r].concat(chs.map(c => c.id)).map(id => gq("'" + id + "' in parents and trashed=false and (mimeType contains 'video/' or mimeType contains 'image/' or mimeType = 'application/json')", VF + ",parents")));
+  const vids = [], chats = [], other = { id: r, name: "その他", other: true };
   lists.forEach((fs, i) => { const ch = i === 0 ? other : chs[i - 1];
-    fs.forEach(f => { if (/^image\//.test(f.mimeType)) { if (i > 0 && /^(icon|アイコン)\./i.test(f.name)) ch.iconId = f.id, ch.ik = "i_" + f.id + "_" + f.modifiedTime; else if (i > 0 && /^(header|banner|ヘッダー)\./i.test(f.name)) ch.banId = f.id, ch.bk = "b_" + f.id + "_" + f.modifiedTime; return; }
+    fs.forEach(f => { if (/json/.test(f.mimeType)) { if (/\.chat\.json$/i.test(f.name)) chats.push([ch, f.name.slice(0, -10), f]); return; } if (/^image\//.test(f.mimeType)) { if (i > 0 && /^(icon|アイコン)\./i.test(f.name)) ch.iconId = f.id, ch.ik = "i_" + f.id + "_" + f.modifiedTime; else if (i > 0 && /^(header|banner|ヘッダー)\./i.test(f.name)) ch.banId = f.id, ch.bk = "b_" + f.id + "_" + f.modifiedTime; return; }
       const m = f.videoMediaMetadata || {}; vids.push({ id: f.id, name: f.name, mime: f.mimeType, size: +f.size || 0, t: f.createdTime, dur: m.durationMillis ? m.durationMillis / 1000 : 0, w: m.width || 0, h: m.height || 0, tl: f.thumbnailLink || "", ch: ch }); }); });
+  chats.forEach(([ch, b, f]) => { const v = vids.find(x => x.ch === ch && x.name.replace(/\.[^.]+$/, "") === b); if (v) v.chat = { id: f.id, m: f.modifiedTime }; });
   const old = {}; (CH || []).forEach(x => old[x.id] = x); chs.forEach(x => { const o = old[x.id]; if (o) { if (o.ik && o.ik === x.ik) x.icon = o.icon; if (o.bk && o.bk === x.bk) x.ban = o.ban; } });
   CH = chs.concat(vids.some(v => v.ch === other) ? [other] : []); VID = vids.sort((a, b) => (b.t || "").localeCompare(a.t || "")); BYID = {}; VID.forEach(v => BYID[v.id] = v);
   CH.forEach(c => { c.vids = VID.filter(v => v.ch === c); c.last = c.vids.length ? c.vids[0].t : ""; });
@@ -422,7 +433,7 @@ function pageWatch(id, q){ const v = BYID[id]; if (!v) return '<div class="empty
   const tags = ST.tags[id] || [], Q = queueFor(v, q), ql = q ? "?list=" + q : "", lname = q === "favs" ? "お気に入り" : q ? ((ST.lists.find(x => x.id === q) || {}).name || "") : "";
   return '<div class="watch"><div><div class="pbox" id="pbox"><div class="pld" id="pld"><div><div class="spin"></div><span id="pldTx">読み込み中</span></div></div><div class="nextov" id="nextov"></div></div>'
     + '<div class="wt">' + esc(title(v)) + '</div><div class="wbody"><div class="own"><a href="#/c/' + v.ch.id + '">' + avatar(v.ch) + '</a><div><a class="nm" href="#/c/' + v.ch.id + '">' + esc(v.ch.name) + '</a><div class="cnt">動画 ' + (v.ch.vids || []).length + " 本</div></div>"
-    + '<div class="acts"><button class="pill' + (isFav(id) ? " on" : "") + '" id="aFav">' + (isFav(id) ? IC.favOn : IC.fav) + 'お気に入り</button><button class="pill" id="aList">' + IC.add + '保存</button><button class="pill" id="aTag">' + IC.tag + 'タグ</button>'
+    + '<div class="acts"><button class="pill' + (isFav(id) ? " on" : "") + '" id="aFav">' + (isFav(id) ? IC.favOn : IC.fav) + 'お気に入り</button><button class="pill" id="aList">' + IC.add + '保存</button><button class="pill" id="aTag">' + IC.tag + 'タグ</button><button class="pill" id="aChat">' + IC.chat + (v.chat ? "チャット" : "チャットを追加") + "</button>"
     + '<span class="pill">' + IC.spd + '<select id="aRate">' + [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => '<option value="' + r + '"' + (r === rate ? " selected" : "") + ">" + (r === 1 ? "標準" : r + "x") + "</option>").join("") + '</select></span><button class="pill' + (loop1 ? " on" : "") + '" id="aLoop">' + IC.loop + "リピート</button></div></div>"
     + '<div class="desc"><b>' + views(v) + "</b>" + (durOf(v) ? "・" + fmt(durOf(v)) : "") + (v.size ? "・" + (v.size / 1048576).toFixed(0) + " MB" : "") + "<br>" + esc(v.name) + '<div class="tags">' + tags.map(t => '<a href="#/search/' + encodeURIComponent(t) + '">#' + esc(t) + "</a>").join("") + "</div></div></div></div>"
     + '<div class="upn"><h3>' + (lname ? esc(lname) : "次の動画") + '<span class="sw' + (ST.auto ? " on" : "") + '" id="aAuto">自動再生<i></i></span></h3><div class="lst">' + Q.filter(x => q || x.id !== id).map(x => rowItem(x, ql, x.id === id)).join("") + "</div></div></div>"; }
@@ -461,6 +472,7 @@ function bindWatch(){ const id = curId;
   $("aRate").onchange = e => { rate = +e.target.value; V.playbackRate = rate; try { localStorage.setItem("mt_rate", rate); } catch (x) {} };
   $("aLoop").onclick = () => { loop1 = !loop1; V.loop = loop1; $("aLoop").classList.toggle("on", loop1); toast(loop1 ? "この動画をくり返すよ" : "リピートをやめたよ"); };
   $("aAuto").onclick = () => { ST.auto = !ST.auto; $("aAuto").classList.toggle("on", ST.auto); stChanged(true); toast(ST.auto ? "自動再生オン" : "自動再生オフ"); };
+  $("aChat").onclick = () => { const v = BYID[id]; if (!v.chat) return attachChat(v); setChatOff(!chatOff()); mountChat(v); };
   $("aList").onclick = () => listDialog(id); $("aTag").onclick = () => tagDialog(id); }
 
 // ===== ダイアログ =====
@@ -490,6 +502,48 @@ function upDialog(){
         const loc = init.headers.get("Location"); if (!loc) throw new Error("upload");
         await new Promise((ok, ng) => { const x = new XMLHttpRequest(); x.open("PUT", loc); x.upload.onprogress = e => { $("uP").firstElementChild.style.width = ((i + e.loaded / (e.total || f.size)) / fs.length * 100).toFixed(1) + "%"; }; x.onload = () => x.status < 300 ? ok() : ng(new Error("upload " + x.status)); x.onerror = () => ng(new Error("upload")); x.send(f); }); }
       closeDlg(); toast(fs.length + " 本アップロードしたよ"); await refresh(); } catch (e) { b.disabled = false; toast("アップロードできなかったよ（" + e.message + "）", 4000); } }; }
+
+// ===== チャットのリプレイ（Twitch のチャット JSON） =====
+let CHAT = null;
+const chatOff = () => { try { return localStorage.getItem("mt_chatoff") === "1"; } catch (e) { return false; } };
+const setChatOff = b => { try { b ? localStorage.setItem("mt_chatoff", "1") : localStorage.removeItem("mt_chatoff"); } catch (e) {} };
+function parseChat(j){ const cs = j && (Array.isArray(j) ? j : j.comments); if (!Array.isArray(cs)) throw new Error("チャットのファイルじゃないみたい");
+  return cs.map(c => { const m = c.message || {}, u = c.commenter || {}, col = /^#[0-9a-f]{3,8}$/i.test(m.user_color || "") ? m.user_color : "";
+    const fr = (m.fragments && m.fragments.length ? m.fragments : [{ text: m.body || "" }]).map(f => f.emoticon && f.emoticon.emoticon_id ? [f.text || "", String(f.emoticon.emoticon_id)] : [f.text || ""]);
+    return [+c.content_offset_seconds || 0, u.display_name || u.name || "?", col, fr]; }).sort((a, b) => a[0] - b[0]); }
+function chatEl(c){ const d = document.createElement("div"); d.className = "cm";
+  d.innerHTML = '<b style="color:' + (c[2] || "hsl(" + hue(c[1]) + ",70%,65%)") + '">' + esc(c[1]) + "</b>" + c[3].map(f => f[1] ? '<img src="https://static-cdn.jtvnw.net/emoticons/v2/' + encodeURIComponent(f[1]) + '/default/dark/1.0" alt="' + esc(f[0]) + '" title="' + esc(f[0]) + '">' : esc(f[0])).join(""); return d; }
+function placeChat(){ const c = $("chat"), up = document.querySelector(".upn"), pb = $("pbox"); if (!c || !up || !pb) return;
+  if (innerWidth > 1016) { if (c.parentNode !== up) up.insertBefore(c, up.firstChild); } else if (c.previousElementSibling !== pb) pb.after(c); }
+addEventListener("resize", placeChat);
+async function mountChat(v){ CHAT = null; let c = $("chat"); const b = $("aChat"); if (b) b.classList.toggle("on", !!(v && v.chat && !chatOff()));
+  if (!v || !v.chat || chatOff()) { if (c) c.remove(); return; }
+  if (!c) { c = document.createElement("div"); c.className = "chat"; c.id = "chat"; document.querySelector(".watch").appendChild(c); }
+  c.innerHTML = '<div class="chh"><b>チャットのリプレイ</b><button id="chX" title="閉じる">×</button></div><div class="chl" id="chl"><div class="chm">チャットを読みこみ中…</div></div><button class="chnew" id="chNew">↓ 最新のチャットへ</button>'; placeChat();
+  $("chX").onclick = () => { setChatOff(true); mountChat(v); toast("チャットを閉じたよ（「チャット」ボタンでまた出せるよ）"); };
+  const my = v.id, key = "c_" + v.chat.id + "_" + v.chat.m; let arr = await IDB.get(key);
+  if (!arr) { try { arr = parseChat(await (await gfetch(GAPI + "/" + v.chat.id + "?alt=media")).json()); IDB.put(key, arr); } catch (e) { if ($("chl")) $("chl").innerHTML = '<div class="chm">チャットを読みこめなかったよ（' + esc(e.message) + "）</div>"; return; } }
+  const l = $("chl"); if (curId !== my || !l) return;
+  CHAT = { arr: arr, shown: -1, stick: true }; l.innerHTML = arr.length ? "" : '<div class="chm">チャットがないみたい</div>';
+  l.onscroll = () => { if (!CHAT) return; CHAT.stick = l.scrollTop + l.clientHeight >= l.scrollHeight - 40; $("chNew").classList.toggle("on", !CHAT.stick); };
+  $("chNew").onclick = () => { l.scrollTop = l.scrollHeight; }; syncChat(true); }
+function syncChat(reset){ const C = CHAT, l = $("chl"); if (!C || !l) return; const t = V.currentTime || 0, a = C.arr;
+  let lo = 0, hi = a.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (a[mid][0] <= t) lo = mid + 1; else hi = mid; } const idx = lo - 1;
+  if (reset || idx < C.shown || idx - C.shown > 150) { l.innerHTML = ""; C.shown = Math.max(-1, idx - 100); }
+  if (idx > C.shown) { const fr = document.createDocumentFragment(); for (let i = C.shown + 1; i <= idx; i++) fr.appendChild(chatEl(a[i])); l.appendChild(fr); C.shown = idx;
+    while (l.childElementCount > 150) l.firstElementChild.remove(); }
+  if (C.stick) l.scrollTop = l.scrollHeight; }
+V.addEventListener("timeupdate", () => syncChat(false));
+V.addEventListener("seeked", () => syncChat(false));
+function attachChat(v){ const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json"; i.onchange = async () => { const f = i.files[0]; if (!f) return;
+  try { toast("チャットを確認中…", 8000); const arr = parseChat(JSON.parse(await f.text())); if (!arr.length) throw new Error("コメントが入ってないみたい");
+    toast("チャットをドライブに保存中…", 30000);
+    const init = await gfetch(GUP + "?uploadType=resumable&fields=id,modifiedTime", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "application/json" }, body: JSON.stringify({ name: v.name.replace(/\.[^.]+$/, "") + ".chat.json", parents: [v.ch.id], mimeType: "application/json" }) });
+    const loc = init.headers.get("Location"); if (!loc) throw new Error("upload");
+    const r = await fetch(loc, { method: "PUT", headers: { "Content-Type": "application/json" }, body: f }); if (!r.ok) throw new Error("upload " + r.status); const j = await r.json();
+    v.chat = { id: j.id, m: j.modifiedTime }; await IDB.put("c_" + j.id + "_" + j.modifiedTime, arr); setChatOff(false);
+    toast(arr.length.toLocaleString() + " 件のチャットを追加したよ"); if (curId === v.id) mountChat(v); } catch (e) { toast("追加できなかったよ（" + e.message + "）", 4000); } };
+  i.click(); }
 
 // ===== チャンネル編集モード（ヘッダーを7回タップ） =====
 let CEDIT = "", tapN = 0, tapT = 0;
@@ -545,7 +599,7 @@ function route(){
   const p = parts[0] || "home", m = $("main"); let key = p;
   if (p !== "watch" && curId) { savePos(true); V.pause(); V.removeAttribute("src"); V.load(); curId = ""; clearInterval(nextT); }
   document.body.classList.remove("drawer"); if (p !== "c") CEDIT = "";
-  if (p === "watch") { const id = parts[1]; m.innerHTML = pageWatch(id, q.get("list") || ""); key = ""; if (BYID[id]) { startWatch(id, q.get("list") || ""); bindWatch(); } scrollTo(0, 0); }
+  if (p === "watch") { const id = parts[1]; m.innerHTML = pageWatch(id, q.get("list") || ""); key = ""; if (BYID[id]) { startWatch(id, q.get("list") || ""); bindWatch(); mountChat(BYID[id]); } scrollTo(0, 0); }
   else if (p === "c") { m.innerHTML = pageChannel(parts[1]); key = "c" + parts[1]; m.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { chSort = b.dataset.sort; route(); }); bindChEdit(parts[1]); }
   else if (p === "channels") m.innerHTML = pageChannels();
   else if (p === "history" || p === "continue" || p === "favs") m.innerHTML = pageList(p);
