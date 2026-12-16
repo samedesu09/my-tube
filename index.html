@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MyTube</title>
+<meta name="theme-color" content="#0f0f0f">
+<meta name="robots" content="noindex,nofollow">
+<script src="https://accounts.google.com/gsi/client" async></script>
+<style>
+:root{--bg:#0f0f0f;--s1:#1f1f1f;--s2:#272727;--s3:#3a3a3a;--tx:#f1f1f1;--sub:#aaa;--ac:#ff3d7f;--ac2:#ff86ad;--line:rgba(255,255,255,.1);--hd:56px;--sb:240px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Roboto,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+svg{display:block}
+/* ヘッダー */
+.hd{position:fixed;left:0;right:0;top:0;height:calc(var(--hd) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;display:flex;align-items:center;gap:8px;background:var(--bg);z-index:50}
+.ib{width:40px;height:40px;border-radius:50%;border:0;background:none;display:grid;place-items:center;cursor:pointer;flex:none;padding:0}
+.ib:hover{background:var(--s2)}
+.ib svg{width:24px;height:24px}
+.logo{display:flex;align-items:center;gap:4px;font-weight:700;font-size:19px;letter-spacing:-.6px;padding:0 6px;white-space:nowrap}
+.logo i{width:30px;height:21px;border-radius:7px;background:linear-gradient(135deg,var(--ac2),var(--ac) 60%,#c2185b);display:grid;place-items:center}
+.logo i:after{content:"";border-left:8px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent;margin-left:2px}
+.logo small{font-size:10px;color:var(--sub);font-weight:400;align-self:flex-start;margin-top:6px}
+.sbar{flex:1;display:flex;justify-content:center;min-width:0}
+.sform{display:flex;width:100%;max-width:640px;height:40px}
+.sform input{flex:1;min-width:0;background:#121212;border:1px solid #303030;border-right:0;border-radius:40px 0 0 40px;padding:0 16px;outline:none;font-size:16px}
+.sform input:focus{border-color:#1c62b9}
+.sform button{width:64px;border:1px solid #303030;background:var(--s2);border-radius:0 40px 40px 0;cursor:pointer;display:grid;place-items:center}
+.sform button svg{width:22px;height:22px}
+.me{width:32px;height:32px;border-radius:50%;border:0;cursor:pointer;background:var(--s3);font-weight:700;display:grid;place-items:center;position:relative;flex:none}
+.me.off:after{content:"";position:absolute;right:-1px;top:-1px;width:9px;height:9px;border-radius:50%;background:var(--ac);border:2px solid var(--bg)}
+.me.busy{animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.4}}
+/* サイドバー */
+.side{position:fixed;left:0;top:calc(var(--hd) + env(safe-area-inset-top));bottom:0;width:var(--sb);overflow-y:auto;padding:8px 12px 24px;background:var(--bg);z-index:40}
+.nv{display:flex;align-items:center;gap:22px;height:40px;padding:0 12px;border-radius:10px;cursor:pointer;white-space:nowrap;overflow:hidden}
+.nv:hover{background:var(--s2)}.nv.on{background:var(--s2);font-weight:600}
+.nv svg{width:24px;height:24px;flex:none}
+.nv .av{width:24px;height:24px;font-size:11px}
+.sh{border-top:1px solid var(--line);margin:12px 0;padding-top:12px}
+.sh b{display:block;padding:4px 12px 8px;font-size:16px}
+.mini .side{width:72px;padding:4px}
+.mini .side .nv{flex-direction:column;height:74px;gap:6px;justify-content:center;font-size:10px;padding:0}
+.mini .side .sh,.mini .side .ch{display:none}
+main{padding:calc(var(--hd) + env(safe-area-inset-top)) 24px 40px calc(var(--sb) + 24px);min-height:100vh}
+.mini main{padding-left:96px}
+.wp .side{transform:translateX(-100%);transition:transform .25s;z-index:60;top:0;padding-top:calc(env(safe-area-inset-top) + 64px)}.wp.drawer .side{transform:none}.wp.drawer .scrim{display:block;z-index:55}
+@media(min-width:791px){.wp main{padding-left:24px}}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:39;display:none}
+/* スマホ */
+.bnav{display:none}
+@media(max-width:790px){
+  .side{transform:translateX(-100%);transition:transform .25s;width:260px;z-index:60;top:0;padding-top:calc(env(safe-area-inset-top) + 64px)}
+  body.drawer .side{transform:none}body.drawer .scrim{display:block;z-index:55}
+  main,.mini main{padding:calc(var(--hd) + env(safe-area-inset-top)) 0 calc(64px + env(safe-area-inset-bottom)) 0}
+  .logo small{display:none}
+  .sbar{display:none}.sbar.open{display:flex;position:absolute;inset:env(safe-area-inset-top) 0 0 0;background:var(--bg);padding:8px;align-items:center;gap:6px;z-index:2}
+  .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc(52px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--bg);border-top:1px solid var(--line);z-index:45}
+  .bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;color:#ddd}
+  .bnav a.on{color:#fff;font-weight:600}.bnav svg{width:24px;height:24px}
+}
+@media(min-width:791px){.sOpen{display:none !important}}
+/* チップ */
+.chips{display:flex;gap:12px;overflow-x:auto;padding:12px 0;position:sticky;top:calc(var(--hd) + env(safe-area-inset-top));background:var(--bg);z-index:5;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:32px;padding:0 12px;border-radius:8px;border:0;background:var(--s2);cursor:pointer;font-weight:500;white-space:nowrap}
+.chip.on{background:#f1f1f1;color:#0f0f0f}
+@media(max-width:790px){.chips{padding:10px 12px}}
+/* 動画カード */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:40px 16px;padding-top:8px}
+@media(max-width:790px){.grid{grid-template-columns:1fr;gap:20px}}
+@media(min-width:500px) and (max-width:790px){.grid{grid-template-columns:repeat(2,1fr);gap:24px 12px;padding:8px 12px}}
+.vc{cursor:pointer;min-width:0}
+.th{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--s1)}
+@media(max-width:499px){.th{border-radius:0}}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th .ph{position:absolute;inset:0;display:grid;place-items:center;color:#555;font-size:12px}
+.dur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.8);font-size:12px;font-weight:500;padding:1px 4px;border-radius:4px}
+.pgb{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.3)}.pgb i{display:block;height:100%;background:var(--ac)}
+.meta{display:flex;gap:12px;padding-top:12px}
+@media(max-width:499px){.meta{padding:12px 12px 0}}
+.av{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;color:#fff;overflow:hidden;background:var(--s3)}
+.av img{width:100%;height:100%;object-fit:cover}
+.mt{min-width:0;flex:1}
+.vt{font-size:16px;font-weight:500;line-height:22px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.vs{color:var(--sub);font-size:14px;line-height:20px;margin-top:2px}
+.vs a:hover{color:#fff}
+.fav{color:var(--ac)}
+/* 横長リスト（次の動画・履歴） */
+.row{display:flex;gap:8px;cursor:pointer;margin-bottom:8px}
+.row .th{width:168px;flex:none;border-radius:8px}
+.row .vt{font-size:14px;line-height:20px}
+.row .vs{font-size:12px;line-height:18px}
+.big .row .th{width:246px}.big .row .vt{font-size:18px;line-height:26px}
+@media(max-width:790px){.big .row .th{width:160px}.big .row .vt{font-size:14px;line-height:20px}.lst{padding:0 12px}}
+.row.now{background:var(--s2);border-radius:8px}
+/* 再生ページ */
+.watch{display:grid;grid-template-columns:minmax(0,1fr) 402px;gap:24px;max-width:1750px;margin:0 auto;padding-top:24px}
+@media(max-width:1016px){.watch{grid-template-columns:minmax(0,1fr);padding-top:0}}
+.pbox{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;max-height:calc(100vh - 170px);display:flex;align-items:center;justify-content:center}
+@media(max-width:790px){.pbox{border-radius:0;position:sticky;top:calc(var(--hd) + env(safe-area-inset-top));z-index:20;max-height:none}}
+.pbox video{width:100%;height:100%;background:#000;display:block}
+.pld{position:absolute;inset:0;display:grid;place-items:center;color:#ddd;font-size:13px;pointer-events:none}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;animation:sp 1s linear infinite;margin:0 auto 10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.nextov{position:absolute;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:20px}
+.nextov.on{display:flex}
+.nextov .nt{font-size:18px;font-weight:600;max-width:80%}
+.nextov button{border:0;border-radius:18px;padding:8px 18px;cursor:pointer;font-weight:600}
+.nextov .go{background:#fff;color:#000}.nextov .cn{background:rgba(255,255,255,.15)}
+.wt{font-size:20px;font-weight:700;line-height:28px;margin:12px 0 8px;word-break:break-all}
+@media(max-width:790px){.wt{font-size:18px;line-height:25px;padding:0 12px}.wbody{padding:0 12px}}
+.own{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.own .nm{font-weight:600;font-size:16px}.own .cnt{color:var(--sub);font-size:12px}
+.acts{display:flex;gap:8px;overflow-x:auto;margin-left:auto;scrollbar-width:none}
+.acts::-webkit-scrollbar{display:none}
+@media(max-width:790px){.acts{margin-left:0;width:100%;padding-top:4px}}
+.pill{flex:none;height:36px;padding:0 16px;border-radius:18px;border:0;background:var(--s2);cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap}
+.pill:hover{background:var(--s3)}.pill.on{background:#f1f1f1;color:#0f0f0f}
+.pill svg{width:20px;height:20px}
+.pill select{background:none;border:0;outline:none;cursor:pointer}
+.pill select option{background:#222;color:#fff}
+.desc{background:var(--s1);border-radius:12px;padding:12px;margin-top:12px;font-size:14px;line-height:20px}
+.desc b{font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tags a{color:#3ea6ff}
+.upn h3{display:flex;align-items:center;justify-content:space-between;font-size:16px;margin:0 0 10px}
+.sw{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--sub);cursor:pointer}
+.sw i{width:34px;height:14px;border-radius:7px;background:#717171;position:relative}
+.sw i:after{content:"";position:absolute;left:-2px;top:-3px;width:20px;height:20px;border-radius:50%;background:#f1f1f1;transition:.2s}
+.sw.on i{background:var(--ac2)}.sw.on i:after{left:16px;background:var(--ac)}
+@media(max-width:790px){.upn{padding:0 12px}.upn .lst{padding:0}}
+/* チャンネル */
+.cban{height:170px;border-radius:16px;margin-top:16px;background:var(--cbg)}
+.chd{display:flex;align-items:center;gap:20px;padding:20px 0}
+.chd .av{width:120px;height:120px;font-size:44px}
+.chd h1{margin:0 0 6px;font-size:32px}
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs button{border:0;background:none;padding:12px 0;cursor:pointer;font-weight:600;color:var(--sub);border-bottom:2px solid transparent}
+.tabs button.on{color:#fff;border-color:#fff}
+@media(max-width:790px){.cban{height:90px;border-radius:0;margin-top:0}.chd{padding:16px 12px}.chd .av{width:72px;height:72px;font-size:28px}.chd h1{font-size:22px}.tabs{padding:0 12px}}
+.pg-h{font-size:24px;font-weight:700;margin:20px 0 16px}
+@media(max-width:790px){.pg-h{font-size:20px;margin:14px 12px}}
+.chlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:24px;padding-top:8px}
+.chlist a{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.chlist .av{width:120px;height:120px;font-size:44px}
+.empty{color:var(--sub);text-align:center;padding:60px 16px;line-height:2}
+.empty b{display:block;color:#fff;font-size:20px;margin-bottom:6px}
+/* ダイアログ */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:80;display:none;align-items:center;justify-content:center;padding:16px}
+.ov.on{display:flex}
+.dlg{background:#212121;border-radius:12px;width:100%;max-width:440px;max-height:86vh;overflow-y:auto;padding:20px}
+.dlg h2{margin:0 0 14px;font-size:18px}
+.dlg label{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
+.dlg input[type=text],.dlg select{width:100%;background:#121212;border:1px solid #3a3a3a;border-radius:8px;padding:10px 12px;outline:none}
+.dlg .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.dlg .btns button{border:0;border-radius:18px;padding:9px 16px;cursor:pointer;font-weight:600;background:none}
+.dlg .btns .pri{background:#3ea6ff;color:#0f0f0f}
+.chk{display:flex;align-items:center;gap:14px;padding:10px 4px;cursor:pointer;border-radius:8px}
+.chk i{width:20px;height:20px;border:2px solid #aaa;border-radius:3px;display:grid;place-items:center;font-style:normal;font-size:13px}
+.chk.on i{background:#3ea6ff;border-color:#3ea6ff;color:#000}
+.prog{height:4px;background:#3a3a3a;border-radius:2px;overflow:hidden;margin-top:12px;display:none}.prog i{display:block;height:100%;width:0;background:#3ea6ff}
+.toast{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:#f1f1f1;color:#0f0f0f;border-radius:8px;padding:12px 16px;z-index:90;transform:translateY(20px);opacity:0;pointer-events:none;transition:transform .25s,opacity .25s;max-width:calc(100vw - 32px);font-weight:500}
+.toast.on{transform:none;opacity:1}
+@media(max-width:790px){.toast{bottom:calc(64px + env(safe-area-inset-bottom))}}
+/* ログイン */
+#login{position:fixed;inset:0;background:var(--bg);z-index:100;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;text-align:center;padding:20px}
+#login.on{display:flex}
+#login .logo{font-size:34px}#login .logo i{width:52px;height:36px;border-radius:11px}
+#login p{color:var(--sub);line-height:1.9;margin:0}
+#login button{border:1px solid #3a3a3a;background:none;border-radius:20px;padding:10px 20px;cursor:pointer;font-weight:600;color:#3ea6ff}
+#lgMsg{font-size:13px;color:var(--ac2);min-height:18px}
+</style>
+</head>
+<body>
+<div id="login"><div class="logo"><i></i>MyTube</div><p>自分だけの動画チャンネル<br>Google ドライブの「My Tube」フォルダの動画を再生するよ</p><button id="btnLogin">Google でログイン</button><div id="lgMsg"></div></div>
+<header class="hd">
+  <button class="ib" id="bMenu" aria-label="メニュー"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>
+  <a class="logo" href="#/"><i></i>MyTube<small>JP</small></a>
+  <div class="sbar" id="sbar"><button class="ib sOpen" id="sBack" aria-label="戻る"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button><form class="sform" id="sform"><input id="q" type="text" placeholder="検索" autocomplete="off" enterkeyhint="search"><button aria-label="検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></form></div>
+  <div style="flex:1" class="sOpen"></div>
+  <button class="ib sOpen" id="sShow" aria-label="検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+  <button class="ib" id="bUp" aria-label="アップロード"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="5.5" width="14" height="13" rx="2"/><path d="m16.5 10 5-3v10l-5-3"/><path d="M9.5 9v6M6.5 12h6"/></svg></button>
+  <button class="me off" id="bMe" aria-label="アカウント">M</button>
+</header>
+<div class="scrim" id="scrim"></div>
+<nav class="side" id="side"></nav>
+<main id="main"></main>
+<nav class="bnav" id="bnav">
+  <a href="#/" data-r="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 21V10.1l8-6.1 8 6.1V21h-6v-6h-4v6z"/></svg>ホーム</a>
+  <a href="#/channels" data-r="channels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 2l4 4 4-4M10 10v6l5-3z"/></svg>チャンネル</a>
+  <a href="#/history" data-r="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>履歴</a>
+  <a href="#/you" data-r="you"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h11M4 10h11M4 14h7"/><path d="m15 13 6 3.5-6 3.5z" fill="currentColor"/></svg>マイページ</a>
+</nav>
+<div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== 基本 =====
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(m, ms){ const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), ms || 2600); }
+const fmt = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+function ago(t){ const d = (Date.now() - new Date(t).getTime()) / 1000; if (!isFinite(d)) return ""; if (d < 3600) return Math.max(1, Math.floor(d / 60)) + " 分前"; if (d < 86400) return Math.floor(d / 3600) + " 時間前"; if (d < 86400 * 7) return Math.floor(d / 86400) + " 日前"; if (d < 86400 * 30) return Math.floor(d / 86400 / 7) + " 週間前"; if (d < 86400 * 365) return Math.floor(d / 86400 / 30) + " か月前"; return Math.floor(d / 86400 / 365) + " 年前"; }
+const words = s => String(s || "").trim().split(/[\s、,，]+/).filter(Boolean);
+const title = v => v.name.replace(/\.[a-z0-9]{2,5}$/i, "");
+const HUES = [340, 280, 200, 160, 30, 0, 250, 190];
+const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return HUES[h % HUES.length]; };
+function avatar(ch, cls){ const c = ch || { name: "?" }; return '<div class="av ' + (cls || "") + '" style="background:hsl(' + hue(c.name) + ',55%,42%)">' + (c.icon ? '<img src="' + c.icon + '" alt="">' : esc(c.name.slice(0, 1))) + "</div>"; }
+const IC = {
+  home: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 21V10.1l8-6.1 8 6.1V21h-6v-6h-4v6z"/></svg>',
+  ch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 2l4 4 4-4M10 10v6l5-3z"/></svg>',
+  hist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>',
+  cont: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="m10 8.5 5 3.5-5 3.5z" fill="currentColor"/></svg>',
+  fav: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+  favOn: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h11M4 10h11M4 14h7"/><path d="m15 13 6 3.5-6 3.5z" fill="currentColor"/></svg>',
+  add: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h11M4 10h11M4 14h7M18 12v8M14 16h8"/></svg>',
+  tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8" r="1.3" fill="currentColor"/></svg>',
+  spd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18a8.5 8.5 0 1 1 16 0"/><path d="m12 14 4-5"/></svg>',
+  loop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1"/></svg>',
+  sync: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4"/></svg>'
+};
+
+// ===== Google ログイン（ドライブの動画は非公開のまま） =====
+const CLIENT_ID = "487529555769-ogh8bd618v7iusumnib6n2is7tf51rqd.apps.googleusercontent.com", SCOPE = "https://www.googleapis.com/auth/drive";
+const GAPI = "https://www.googleapis.com/drive/v3/files", GUP = "https://www.googleapis.com/upload/drive/v3/files", FOLDER = "application/vnd.google-apps.folder";
+let TK = null; try { TK = JSON.parse(localStorage.getItem("mt_tk") || "null"); } catch (e) {}
+let tc = null, tkWait = [];
+const tokValid = () => TK && TK.exp > Date.now() + 90000;
+function tkDone(err){ const w = tkWait; tkWait = []; w.forEach(f => err ? f[1](err) : f[0](TK.token)); }
+function initTC(){ if (tc || !(window.google && google.accounts && google.accounts.oauth2)) return;
+  tc = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE,
+    callback: r => { if (r && r.access_token) { TK = { token: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 }; try { localStorage.setItem("mt_tk", JSON.stringify(TK)); localStorage.setItem("mt_in", "1"); } catch (e) {} swToken(); $("login").classList.remove("on"); meState(); tkDone(); } else tkDone(new Error("login")); },
+    error_callback: () => { $("lgMsg").textContent = "ログインできなかったよ。もう一度押してね"; } }); }
+function token(){ if (tokValid()) return Promise.resolve(TK.token); return new Promise((ok, ng) => { tkWait.push([ok, ng]); $("login").classList.add("on"); }); }
+$("btnLogin").onclick = () => { initTC(); if (!tc) { $("lgMsg").textContent = "準備中…少し待ってもう一度押してね"; return; } let again = false; try { again = localStorage.getItem("mt_in") === "1"; } catch (e) {} tc.requestAccessToken(again ? { prompt: "" } : {}); };
+function meState(){ $("bMe").classList.toggle("off", !tokValid()); }
+// 見張り役（Service Worker）：鍵をつけて少しずつ読み込む
+let SWOK = false;
+function swToken(){ const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c && tokValid()) c.postMessage({ token: TK.token }); }
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", e => { if (e.data === "tok?" && e.ports[0]) e.ports[0].postMessage(tokValid() ? TK.token : null); });
+  navigator.serviceWorker.addEventListener("controllerchange", () => { SWOK = !!navigator.serviceWorker.controller; swToken(); });
+  navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(() => { SWOK = !!navigator.serviceWorker.controller; swToken(); }).catch(() => {});
+  SWOK = !!navigator.serviceWorker.controller;
+}
+// ドライブ
+async function gfetch(url, opt){ opt = opt || {};
+  for (let k = 0; k < 2; k++) { const t = await token(); const r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({}, opt.headers || {}, { Authorization: "Bearer " + t }) }));
+    if (r.status === 401 && k === 0) { TK = null; try { localStorage.removeItem("mt_tk"); } catch (e) {} meState(); continue; }
+    if (!r.ok) throw new Error("Drive " + r.status); return r; } }
+const gjson = (u, o) => gfetch(u, o).then(r => r.json());
+const qs = o => Object.keys(o).map(k => k + "=" + encodeURIComponent(o[k])).join("&");
+async function gq(q, fields, order){ const out = []; let pt = "";
+  do { const p = { q: q, pageSize: 1000, fields: "nextPageToken,files(" + fields + ")" }; if (order) p.orderBy = order; if (pt) p.pageToken = pt;
+    const j = await gjson(GAPI + "?" + qs(p)); out.push.apply(out, j.files || []); pt = j.nextPageToken || ""; } while (pt); return out; }
+const mkFolder = (name, parent) => gjson(GAPI + "?fields=id", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parent ? { name: name, mimeType: FOLDER, parents: [parent] } : { name: name, mimeType: FOLDER }) }).then(j => j.id);
+let ROOT = null, DATA_ID = null;
+async function rootId(){ if (ROOT) return ROOT; const f = await gq("name='My Tube' and mimeType='" + FOLDER + "' and trashed=false and 'me' in owners", "id", "createdTime"); return ROOT = f.length ? f[0].id : await mkFolder("My Tube"); }
+
+// ===== データ（チャンネル・動画・視聴記録） =====
+let CH = [], VID = [], BYID = {}, ST = { plays: {}, hist: [], favs: [], tags: {}, lists: [], durs: {}, auto: true };
+try { const s = JSON.parse(localStorage.getItem("mt_st") || "null"); if (s) ST = Object.assign(ST, s); } catch (e) {}
+const saveLocal = () => { try { localStorage.setItem("mt_st", JSON.stringify(ST)); } catch (e) {} };
+let saveT = null, lastPush = 0;
+function stChanged(soon){ ST.t = Date.now(); saveLocal(); clearTimeout(saveT); saveT = setTimeout(pushState, soon ? 1200 : 15000); }
+function mergeState(a, b){ if (!b) return a; const o = Object.assign({}, a);
+  o.plays = Object.assign({}, b.plays || {}); Object.keys(a.plays || {}).forEach(k => { if (!o.plays[k] || (a.plays[k].t || 0) > (o.plays[k].t || 0)) o.plays[k] = a.plays[k]; });
+  o.durs = Object.assign({}, b.durs || {}, a.durs || {});
+  const hm = {}; (b.hist || []).concat(a.hist || []).forEach(h => { if (!hm[h.id] || h.t > hm[h.id].t) hm[h.id] = h; }); o.hist = Object.values(hm).sort((x, y) => y.t - x.t).slice(0, 500);
+  if ((b.t || 0) > (a.t || 0)) { o.favs = b.favs || []; o.tags = b.tags || {}; o.lists = b.lists || []; o.cnt = b.cnt || {}; o.auto = b.auto !== false; } else { o.cnt = a.cnt || b.cnt || {}; }
+  o.t = Math.max(a.t || 0, b.t || 0); return o; }
+async function dataId(){ if (DATA_ID) return DATA_ID; const r = await rootId(); let d = await gq("'" + r + "' in parents and name='.mytube' and mimeType='" + FOLDER + "' and trashed=false", "id"); const dir = d.length ? d[0].id : await mkFolder(".mytube", r);
+  const f = await gq("'" + dir + "' in parents and name='state.json' and trashed=false", "id", "modifiedTime desc");
+  DATA_ID = f.length ? f[0].id : (await gjson(GAPI + "?fields=id", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "state.json", parents: [dir], mimeType: "application/json" }) })).id; return DATA_ID; }
+async function pullState(){ try { const id = await dataId(), tx = await (await gfetch(GAPI + "/" + id + "?alt=media")).text(); if (tx) ST = mergeState(ST, JSON.parse(tx)); saveLocal(); } catch (e) {} }
+let pushing = false;
+async function pushState(){ if (pushing || !tokValid()) return; pushing = true; $("bMe").classList.add("busy");
+  try { const id = await dataId(); let remote = null; try { const tx = await (await gfetch(GAPI + "/" + id + "?alt=media")).text(); if (tx) remote = JSON.parse(tx); } catch (e) {}
+    ST = mergeState(ST, remote); saveLocal(); await gfetch(GUP + "/" + id + "?uploadType=media", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ST) }); lastPush = Date.now(); } catch (e) {}
+  pushing = false; $("bMe").classList.remove("busy"); meState(); }
+
+async function loadAll(){
+  const r = await rootId(), VF = "id,name,mimeType,size,createdTime,thumbnailLink,videoMediaMetadata(durationMillis,width,height)";
+  const folders = (await gq("'" + r + "' in parents and mimeType='" + FOLDER + "' and trashed=false", "id,name", "name")).filter(f => f.name.charAt(0) !== ".");
+  const chs = folders.map(f => ({ id: f.id, name: f.name })), lists = await Promise.all([r].concat(chs.map(c => c.id)).map(id => gq("'" + id + "' in parents and trashed=false and (mimeType contains 'video/' or mimeType contains 'image/')", VF + ",parents")));
+  const vids = [], other = { id: r, name: "その他", other: true };
+  lists.forEach((fs, i) => { const ch = i === 0 ? other : chs[i - 1];
+    fs.forEach(f => { if (/^image\//.test(f.mimeType)) { if (i > 0 && /^(icon|アイコン)\./i.test(f.name)) ch.iconId = f.id, ch.iconLink = f.thumbnailLink; return; }
+      const m = f.videoMediaMetadata || {}; vids.push({ id: f.id, name: f.name, mime: f.mimeType, size: +f.size || 0, t: f.createdTime, dur: m.durationMillis ? m.durationMillis / 1000 : 0, w: m.width || 0, h: m.height || 0, tl: f.thumbnailLink || "", ch: ch }); }); });
+  CH = chs.concat(vids.some(v => v.ch === other) ? [other] : []); VID = vids.sort((a, b) => (b.t || "").localeCompare(a.t || "")); BYID = {}; VID.forEach(v => BYID[v.id] = v);
+  CH.forEach(c => { c.vids = VID.filter(v => v.ch === c); c.last = c.vids.length ? c.vids[0].t : ""; });
+  try { localStorage.setItem("mt_cache", JSON.stringify({ ch: CH.map(c => ({ id: c.id, name: c.name, other: !!c.other, iconLink: c.iconLink || "" })), v: VID.map(v => Object.assign({}, v, { ch: v.ch.id, tl: "" })) })); } catch (e) {}
+  CH.forEach(c => { if (c.iconLink && !c.icon) iconOf(c); });
+}
+function loadCache(){ try { const c = JSON.parse(localStorage.getItem("mt_cache") || "null"); if (!c) return false; CH = c.ch; const m = {}; CH.forEach(x => m[x.id] = x);
+  VID = c.v.map(v => Object.assign(v, { ch: m[v.ch] || { name: "?" } })); BYID = {}; VID.forEach(v => BYID[v.id] = v); CH.forEach(x => { x.vids = VID.filter(v => v.ch === x); x.last = x.vids.length ? x.vids[0].t : ""; }); return VID.length > 0; } catch (e) { return false; } }
+const durOf = v => v.dur || ST.durs[v.id] || 0;
+const progOf = v => { const p = ST.plays[v.id], d = durOf(v) || (p && p.d); return p && d ? Math.min(1, p.p / d) : 0; };
+const isFav = id => ST.favs.includes(id);
+
+// ===== サムネ（端末に保存。ドライブで作られていない時は動画から作る） =====
+const IDB = (() => { let db; const open = () => db ? Promise.resolve(db) : new Promise((ok, ng) => { const r = indexedDB.open("mytube", 1); r.onupgradeneeded = () => r.result.createObjectStore("c"); r.onsuccess = () => ok(db = r.result); r.onerror = () => ng(r.error); });
+  return { get: k => open().then(d => new Promise(ok => { const q = d.transaction("c").objectStore("c").get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); })).catch(() => null),
+    put: (k, v) => open().then(d => d.transaction("c", "readwrite").objectStore("c").put(v, k)).catch(() => {}) }; })();
+const TH = {}, want = [], wantSet = new Set(); let thBusy = 0;
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); const id = e.target.dataset.th; if (id && !TH[id] && !wantSet.has(id)) { wantSet.add(id); want.push(id); pump(); } } }), { rootMargin: "500px" });
+function setThumb(id, src){ TH[id] = src; document.querySelectorAll('[data-th="' + id + '"]').forEach(el => { el.innerHTML = '<img src="' + src + '" alt="">'; }); }
+const blobUrl = b => new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(null); fr.readAsDataURL(b); });
+async function pump(){
+  while (thBusy < 4 && want.length) { const id = want.shift(); thBusy++;
+    (async () => { try { const c = await IDB.get("t_" + id); if (c) { setThumb(id, c); return; } const v = BYID[id]; if (!v) return;
+      let link = v.tl; if (!link) { const j = await gjson(GAPI + "/" + id + "?fields=thumbnailLink"); link = j.thumbnailLink || ""; }
+      if (link) { const r = await fetch(link.replace(/=s\d+$/, "=s640"), { headers: { Authorization: "Bearer " + (await token()) } }).catch(() => null);
+        if (r && r.ok) { const d = await blobUrl(await r.blob()); if (d) { setThumb(id, d); IDB.put("t_" + id, d); return; } } }
+      genQ.push(id); genPump(); } catch (e) {} finally { thBusy--; pump(); } })(); } }
+// ドライブがまだサムネを作っていない動画は、少しだけ読み込んで1コマ切りだす
+const genQ = []; let genBusy = false;
+async function genPump(){ if (genBusy || !genQ.length || !SWOK) return; genBusy = true; const id = genQ.shift(), v = BYID[id];
+  try { await token(); swToken(); const d = await new Promise(ok => { const el = document.createElement("video"); el.muted = true; el.preload = "metadata"; el.playsInline = true; let done = false;
+      const fin = x => { if (done) return; done = true; el.removeAttribute("src"); el.load(); ok(x); };
+      el.onloadedmetadata = () => { if (!v.dur && isFinite(el.duration)) { ST.durs[id] = el.duration; saveLocal(); } el.currentTime = Math.min(60, (el.duration || 20) * 0.15); };
+      el.onseeked = () => { try { const c = document.createElement("canvas"), w = 480; c.width = w; c.height = Math.round(w * (el.videoHeight || 9) / (el.videoWidth || 16)); c.getContext("2d").drawImage(el, 0, 0, c.width, c.height); fin(c.toDataURL("image/jpeg", 0.72)); } catch (e) { fin(null); } };
+      el.onerror = () => fin(null); setTimeout(() => fin(null), 25000); el.src = streamUrl(v); });
+    if (d) { setThumb(id, d); IDB.put("t_" + id, d); refreshDur(id); } } catch (e) {}
+  genBusy = false; genPump(); }
+function refreshDur(id){ const d = durOf(BYID[id] || {}); if (!d) return; document.querySelectorAll('[data-th="' + id + '"]').forEach(el => { const p = el.parentNode; if (p && !p.querySelector(".dur")) p.insertAdjacentHTML("beforeend", '<span class="dur">' + fmt(d) + "</span>"); }); }
+async function iconOf(c){ try { const k = "i_" + c.iconId, cached = await IDB.get(k); if (cached) { c.icon = cached; return; }
+  const r = await fetch(c.iconLink.replace(/=s\d+$/, "=s240"), { headers: { Authorization: "Bearer " + (await token()) } }); if (r.ok) { c.icon = await blobUrl(await r.blob()); IDB.put(k, c.icon); route(); } } catch (e) {} }
+const streamUrl = v => "stream/" + v.id + "?" + qs({ s: v.size || 0, m: v.mime || "" });
+
+// ===== 部品 =====
+function thumbBox(v){ const p = progOf(v), d = durOf(v);
+  return '<div class="th">' + (TH[v.id] ? '<img src="' + TH[v.id] + '" alt="">' : '<div class="ph" data-th="' + v.id + '"></div>') + (d ? '<span class="dur">' + fmt(d) + "</span>" : "") + (p > 0.01 ? '<span class="pgb"><i style="width:' + (p * 100).toFixed(1) + '%"></i></span>' : "") + "</div>"; }
+function views(v){ const n = (ST.cnt || {})[v.id] || 0; return (n ? n + " 回視聴・" : "") + ago(v.t); }
+function card(v, q){ return '<a class="vc" href="#/watch/' + v.id + (q || "") + '">' + thumbBox(v) + '<div class="meta">' + avatar(v.ch) + '<div class="mt"><div class="vt">' + esc(title(v)) + '</div><div class="vs">' + esc(v.ch.name) + (isFav(v.id) ? ' <span class="fav">♥</span>' : "") + '<br>' + views(v) + "</div></div></div></a>"; }
+function rowItem(v, q, now){ return '<a class="row' + (now ? " now" : "") + '" href="#/watch/' + v.id + (q || "") + '">' + thumbBox(v) + '<div class="mt"><div class="vt">' + esc(title(v)) + '</div><div class="vs">' + esc(v.ch.name) + "<br>" + views(v) + "</div></div></a>"; }
+function observe(){ document.querySelectorAll("[data-th]").forEach(el => { if (TH[el.dataset.th]) el.innerHTML = '<img src="' + TH[el.dataset.th] + '" alt="">'; else io.observe(el); }); }
+function sideHtml(r){
+  const nv = (href, ic, label, key, extra) => '<a class="nv' + (r === key ? " on" : "") + '" href="' + href + '">' + ic + "<span>" + label + "</span>" + (extra || "") + "</a>";
+  const chs = CH.slice().sort((a, b) => (b.last || "").localeCompare(a.last || ""));
+  return nv("#/", IC.home, "ホーム", "home") + nv("#/channels", IC.ch, "チャンネル", "channels") + nv("#/history", IC.hist, "履歴", "history") + nv("#/you", IC.list, "マイページ", "you")
+    + '<div class="sh"><b>マイページ ›</b>' + nv("#/continue", IC.cont, "続きを見る", "continue") + nv("#/favs", IC.fav, "お気に入り", "favs") + ST.lists.map(l => nv("#/list/" + l.id, IC.list, esc(l.name), "list" + l.id)).join("") + "</div>"
+    + '<div class="sh ch"><b>チャンネル</b>' + chs.map(c => '<a class="nv' + (r === "c" + c.id ? " on" : "") + '" href="#/c/' + c.id + '">' + avatar(c) + "<span>" + esc(c.name) + "</span></a>").join("") + "</div>"
+    + '<div class="sh ch"><a class="nv" id="nSync">' + IC.sync + "<span>最新の状態に更新</span></a></div>"; }
+
+// ===== 画面（ページ） =====
+let PAGE = "", homeChip = "all", chSort = "new";
+function setSide(key){ $("side").innerHTML = sideHtml(key); const s = $("nSync"); if (s) s.onclick = refresh; document.querySelectorAll("#bnav a").forEach(a => a.classList.toggle("on", a.dataset.r === key)); }
+function emptyMsg(){ return '<div class="empty"><b>まだ動画がないよ</b>Google ドライブの「My Tube」フォルダの中に、配信者さんの名前のフォルダを作って動画を入れてね。<br>フォルダがそのままチャンネルになるよ（右上のカメラのボタンからも入れられるよ）</div>'; }
+function pageHome(){
+  const tagSet = {}; Object.values(ST.tags).forEach(a => a.forEach(t => tagSet[t] = (tagSet[t] || 0) + 1));
+  const chips = [["all", "すべて"]].concat(CH.filter(c => c.vids.length).map(c => ["c:" + c.id, c.name]), Object.keys(tagSet).sort((a, b) => tagSet[b] - tagSet[a]).slice(0, 20).map(t => ["t:" + t, "#" + t]), [["new", "新しく追加"], ["notyet", "まだ見ていない"]]);
+  let list = VID; const k = homeChip;
+  if (k.indexOf("c:") === 0) list = VID.filter(v => v.ch.id === k.slice(2)); else if (k.indexOf("t:") === 0) list = VID.filter(v => (ST.tags[v.id] || []).includes(k.slice(2)));
+  else if (k === "notyet") list = VID.filter(v => !ST.plays[v.id]); else if (k === "all") { list = VID.slice(); const seed = Math.floor(Date.now() / 3600000); list.sort((a, b) => rnd(a.id + seed) - rnd(b.id + seed)); }
+  const cont = ST.hist.map(h => BYID[h.id]).filter(v => v && progOf(v) > 0.02 && progOf(v) < 0.95).slice(0, 4);
+  return '<div class="chips">' + chips.map(c => '<button class="chip' + (c[0] === k ? " on" : "") + '" data-chip="' + esc(c[0]) + '">' + esc(c[1]) + "</button>").join("") + "</div>"
+    + (!VID.length ? emptyMsg() : (k === "all" && cont.length ? '<div class="pg-h" style="font-size:20px;margin-top:4px">続きを見る</div><div class="grid">' + cont.map(v => card(v)).join("") + '</div><div class="pg-h" style="font-size:20px">おすすめ</div>' : "") + '<div class="grid">' + list.map(v => card(v)).join("") + "</div>");
+}
+function rnd(s){ let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; }
+function pageChannels(){ const chs = CH.slice().sort((a, b) => (b.last || "").localeCompare(a.last || ""));
+  return '<div class="pg-h">チャンネル</div>' + (chs.length ? '<div class="chlist">' + chs.map(c => '<a href="#/c/' + c.id + '">' + avatar(c) + "<div><b>" + esc(c.name) + '</b><div class="vs">動画 ' + c.vids.length + " 本</div></div></a>").join("") + "</div>" : emptyMsg()); }
+function pageChannel(id){ const c = CH.find(x => x.id === id); if (!c) return '<div class="empty"><b>チャンネルが見つからないよ</b></div>';
+  let list = c.vids.slice(); if (chSort === "old") list.reverse(); else if (chSort === "pop") list.sort((a, b) => ((ST.cnt || {})[b.id] || 0) - ((ST.cnt || {})[a.id] || 0));
+  const total = list.reduce((s, v) => s + durOf(v), 0);
+  return '<div class="cban" style="--cbg:linear-gradient(120deg,hsl(' + hue(c.name) + ',55%,28%),hsl(' + (hue(c.name) + 40) + ',60%,16%))"></div><div class="chd">' + avatar(c) + "<div><h1>" + esc(c.name) + '</h1><div class="vs">動画 ' + c.vids.length + " 本" + (total ? "・合計 " + fmt(total) : "") + '</div></div></div><div class="tabs">' + [["new", "新しい順"], ["pop", "よく見た順"], ["old", "古い順"]].map(t => '<button data-sort="' + t[0] + '" class="' + (chSort === t[0] ? "on" : "") + '">' + t[1] + "</button>").join("") + '</div><div class="grid">' + list.map(v => card(v)).join("") + "</div>"; }
+function pageList(kind, id){
+  let h = "", vs = [], q = "";
+  if (kind === "history") { h = "履歴"; vs = ST.hist.map(x => BYID[x.id]).filter(Boolean); }
+  else if (kind === "continue") { h = "続きを見る"; vs = ST.hist.map(x => BYID[x.id]).filter(v => v && progOf(v) > 0.02 && progOf(v) < 0.95); }
+  else if (kind === "favs") { h = "お気に入り"; vs = ST.favs.map(x => BYID[x]).filter(Boolean); q = "?list=favs"; }
+  else if (kind === "list") { const l = ST.lists.find(x => x.id === id); if (!l) return '<div class="empty"><b>再生リストが見つからないよ</b></div>'; h = l.name; vs = l.ids.map(x => BYID[x]).filter(Boolean); q = "?list=" + l.id; }
+  const head = '<div class="pg-h" style="display:flex;align-items:center;gap:12px">' + esc(h) + '<span class="vs" style="font-size:14px;font-weight:400">' + vs.length + " 本</span>" + (kind === "list" ? '<button class="pill" id="delList" style="margin-left:auto">リストを削除</button>' : kind === "history" && vs.length ? '<button class="pill" id="clrHist" style="margin-left:auto">履歴を消す</button>' : "") + "</div>";
+  return head + '<div class="lst big">' + (vs.length ? vs.map(v => rowItem(v, q)).join("") : '<div class="empty">まだないよ</div>') + "</div>"; }
+function pageYou(){ const sec = (t, href, vs, q) => '<div class="pg-h" style="font-size:20px;display:flex;justify-content:space-between;align-items:center"><a href="' + href + '">' + t + ' ›</a></div>' + (vs.length ? '<div class="grid">' + vs.slice(0, 4).map(v => card(v, q)).join("") + "</div>" : '<div class="vs" style="padding:0 12px">まだないよ</div>');
+  return sec("履歴", "#/history", ST.hist.map(x => BYID[x.id]).filter(Boolean)) + sec("お気に入り", "#/favs", ST.favs.map(x => BYID[x]).filter(Boolean), "?list=favs")
+    + '<div class="pg-h" style="font-size:20px;display:flex;align-items:center;gap:12px">再生リスト<button class="pill" id="newList" style="margin-left:auto">＋ 新しいリスト</button></div>'
+    + '<div class="lst">' + (ST.lists.length ? ST.lists.map(l => { const v = BYID[l.ids[0]]; return '<a class="row" href="#/list/' + l.id + '">' + (v ? thumbBox(v) : '<div class="th"></div>') + '<div class="mt"><div class="vt">' + esc(l.name) + '</div><div class="vs">' + l.ids.length + " 本</div></div></a>"; }).join("") : '<div class="vs" style="padding:0 12px">まだないよ</div>') + "</div>"; }
+function pageSearch(q){ const ws = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = VID.filter(v => { const s = (title(v) + " " + v.ch.name + " " + (ST.tags[v.id] || []).join(" ")).toLowerCase(); return ws.every(w => s.includes(w)); });
+  const chs = CH.filter(c => ws.every(w => c.name.toLowerCase().includes(w)));
+  return '<div class="pg-h" style="font-size:16px;color:var(--sub);font-weight:400">「' + esc(q) + "」の検索結果 " + hits.length + " 件</div>"
+    + chs.map(c => '<a class="row" href="#/c/' + c.id + '" style="align-items:center;margin-bottom:16px"><div style="width:246px;display:grid;place-items:center">' + avatar(c, "") + '</div><div><div class="vt">' + esc(c.name) + '</div><div class="vs">動画 ' + c.vids.length + " 本</div></div></a>").join("")
+    + '<div class="lst big">' + hits.map(v => rowItem(v)).join("") + "</div>"; }
+
+// ===== 再生ページ =====
+const V = document.createElement("video"); V.controls = true; V.playsInline = true; V.preload = "metadata"; V.setAttribute("playsinline", "");
+let curId = "", curQ = "", loadTok = 0, lastSave = 0, rate = 1, loop1 = false, nextT = null;
+try { rate = +localStorage.getItem("mt_rate") || 1; } catch (e) {}
+function queueFor(v, q){ if (q === "favs") return ST.favs.map(x => BYID[x]).filter(Boolean); const l = q && ST.lists.find(x => x.id === q); if (l) return l.ids.map(x => BYID[x]).filter(Boolean);
+  const same = v.ch.vids || [], i = same.indexOf(v), after = same.slice(0, Math.max(0, i)).reverse(), before = same.slice(i + 1);
+  return [v].concat(before, after, VID.filter(x => x.ch !== v.ch && !ST.plays[x.id]).slice(0, 12), VID.filter(x => x.ch !== v.ch && ST.plays[x.id]).slice(0, 6)); }
+function nextOf(v, q){ const Q = queueFor(v, q), i = Q.findIndex(x => x.id === v.id); return Q[i + 1] || (q ? Q[0] : null); }
+function pageWatch(id, q){ const v = BYID[id]; if (!v) return '<div class="empty"><b>動画が見つからないよ</b>「最新の状態に更新」をためしてね</div>';
+  const tags = ST.tags[id] || [], Q = queueFor(v, q), ql = q ? "?list=" + q : "", lname = q === "favs" ? "お気に入り" : q ? ((ST.lists.find(x => x.id === q) || {}).name || "") : "";
+  return '<div class="watch"><div><div class="pbox" id="pbox"><div class="pld" id="pld"><div><div class="spin"></div><span id="pldTx">読み込み中</span></div></div><div class="nextov" id="nextov"></div></div>'
+    + '<div class="wt">' + esc(title(v)) + '</div><div class="wbody"><div class="own"><a href="#/c/' + v.ch.id + '">' + avatar(v.ch) + '</a><div><a class="nm" href="#/c/' + v.ch.id + '">' + esc(v.ch.name) + '</a><div class="cnt">動画 ' + (v.ch.vids || []).length + " 本</div></div>"
+    + '<div class="acts"><button class="pill' + (isFav(id) ? " on" : "") + '" id="aFav">' + (isFav(id) ? IC.favOn : IC.fav) + 'お気に入り</button><button class="pill" id="aList">' + IC.add + '保存</button><button class="pill" id="aTag">' + IC.tag + 'タグ</button>'
+    + '<span class="pill">' + IC.spd + '<select id="aRate">' + [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => '<option value="' + r + '"' + (r === rate ? " selected" : "") + ">" + (r === 1 ? "標準" : r + "x") + "</option>").join("") + '</select></span><button class="pill' + (loop1 ? " on" : "") + '" id="aLoop">' + IC.loop + "リピート</button></div></div>"
+    + '<div class="desc"><b>' + views(v) + "</b>" + (durOf(v) ? "・" + fmt(durOf(v)) : "") + (v.size ? "・" + (v.size / 1048576).toFixed(0) + " MB" : "") + "<br>" + esc(v.name) + '<div class="tags">' + tags.map(t => '<a href="#/search/' + encodeURIComponent(t) + '">#' + esc(t) + "</a>").join("") + "</div></div></div></div>"
+    + '<div class="upn"><h3>' + (lname ? esc(lname) : "次の動画") + '<span class="sw' + (ST.auto ? " on" : "") + '" id="aAuto">自動再生<i></i></span></h3><div class="lst">' + Q.filter(x => q || x.id !== id).map(x => rowItem(x, ql, x.id === id)).join("") + "</div></div></div>"; }
+function startWatch(id, q){
+  const v = BYID[id]; if (!v) return; clearInterval(nextT); if (curId && curId !== id) savePos(true); curId = id; curQ = q || ""; const my = ++loadTok;
+  const box = $("pbox"); box.insertBefore(V, box.firstChild); V.playbackRate = rate; V.loop = loop1;
+  $("pld").style.display = "grid"; $("pldTx").textContent = "読み込み中";
+  ST.hist = [{ id: id, t: Date.now() }].concat(ST.hist.filter(h => h.id !== id)).slice(0, 500); ST.cnt = ST.cnt || {}; ST.cnt[id] = (ST.cnt[id] || 0) + 1; stChanged(false);
+  (async () => { try { await token(); if (my !== loadTok) return;
+      if (SWOK) { swToken(); V.src = streamUrl(v); }
+      else { // 見張り役が使えない時だけ、まるごと読み込む
+        if (v.size > 400 * 1048576) { pldMsg("この端末では大きい動画を再生できないよ"); return; }
+        const r = await gfetch(GAPI + "/" + id + "?alt=media"); const b = await r.blob(); if (my !== loadTok) return; V.src = URL.createObjectURL(b); }
+      V.onloadedmetadata = () => { if (my !== loadTok) return; $("pld").style.display = "none"; if (!v.dur && isFinite(V.duration)) { ST.durs[id] = V.duration; }
+        const p = ST.plays[id]; if (p && p.p > 5 && V.duration && p.p < V.duration - 10) { V.currentTime = p.p; toast("▶ " + fmt(p.p) + " から続きを再生するよ"); }
+        V.playbackRate = rate; const pr = V.play(); if (pr) pr.catch(() => {}); };
+    } catch (e) { if (my === loadTok) pldMsg("読み込めなかったよ（" + e.message + "）"); } })();
+}
+function pldMsg(t){ $("pld").style.display = "grid"; $("pld").innerHTML = '<div style="padding:20px;text-align:center;line-height:1.8">' + esc(t) + "</div>"; }
+function savePos(force){ if (!curId || !V.duration || !isFinite(V.duration)) return; const end = V.currentTime >= V.duration - 5;
+  ST.plays[curId] = { p: end ? 0 : Math.round(V.currentTime), d: Math.round(V.duration), t: Date.now() }; if (end) ST.plays[curId].done = 1; saveLocal(); if (force) stChanged(false); }
+V.addEventListener("timeupdate", () => { if (Date.now() - lastSave > 5000) { lastSave = Date.now(); savePos(false); } });
+V.addEventListener("pause", () => savePos(true));
+V.addEventListener("ended", () => { savePos(true); if (loop1) return; const v = BYID[curId], n = v && nextOf(v, curQ); if (!ST.auto || !n) return;
+  const ov = $("nextov"); if (!ov) return; let s = 5; ov.innerHTML = '<div class="vs">次の動画</div><div class="nt">' + esc(title(n)) + '</div><div class="vs" id="cd">' + s + ' 秒後に再生</div><div style="display:flex;gap:10px"><button class="cn" id="nCancel">キャンセル</button><button class="go" id="nGo">今すぐ再生</button></div>'; ov.classList.add("on");
+  const go = () => { clearInterval(nextT); location.hash = "#/watch/" + n.id + (curQ ? "?list=" + curQ : ""); };
+  $("nGo").onclick = go; $("nCancel").onclick = () => { clearInterval(nextT); ov.classList.remove("on"); };
+  nextT = setInterval(() => { s--; const c = $("cd"); if (c) c.textContent = s + " 秒後に再生"; if (s <= 0) go(); }, 1000); });
+V.addEventListener("error", async () => { if (!curId || !V.getAttribute("src") || V.getAttribute("src").indexOf("stream/") !== 0) return;
+  if (!tokValid()) { const t = V.currentTime; await token(); swToken(); V.src = streamUrl(BYID[curId]); V.onloadedmetadata = () => { $("pld").style.display = "none"; V.currentTime = t; V.play().catch(() => {}); }; }
+  else pldMsg("この動画はこのブラウザで再生できない形式かも（iPhone で撮った動画は Safari だと再生できることが多いよ）"); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { savePos(true); pushState(); } });
+addEventListener("pagehide", () => savePos(true));
+function bindWatch(){ const id = curId;
+  $("aFav").onclick = () => { const on = !isFav(id); ST.favs = on ? [id].concat(ST.favs) : ST.favs.filter(x => x !== id); stChanged(true); const b = $("aFav"); b.classList.toggle("on", on); b.innerHTML = (on ? IC.favOn : IC.fav) + "お気に入り"; toast(on ? "お気に入りに追加したよ" : "お気に入りから外したよ"); };
+  $("aRate").onchange = e => { rate = +e.target.value; V.playbackRate = rate; try { localStorage.setItem("mt_rate", rate); } catch (x) {} };
+  $("aLoop").onclick = () => { loop1 = !loop1; V.loop = loop1; $("aLoop").classList.toggle("on", loop1); toast(loop1 ? "この動画をくり返すよ" : "リピートをやめたよ"); };
+  $("aAuto").onclick = () => { ST.auto = !ST.auto; $("aAuto").classList.toggle("on", ST.auto); stChanged(true); toast(ST.auto ? "自動再生オン" : "自動再生オフ"); };
+  $("aList").onclick = () => listDialog(id); $("aTag").onclick = () => tagDialog(id); }
+
+// ===== ダイアログ =====
+function dlg(html){ $("dlg").innerHTML = html; $("ov").classList.add("on"); }
+function closeDlg(){ $("ov").classList.remove("on"); }
+$("ov").addEventListener("click", e => { if (e.target === $("ov")) closeDlg(); });
+function listDialog(id){
+  const draw = () => dlg('<h2>保存先…</h2><div class="chk' + (isFav(id) ? " on" : "") + '" data-l="favs"><i>' + (isFav(id) ? "✓" : "") + "</i>お気に入り</div>" + ST.lists.map(l => '<div class="chk' + (l.ids.includes(id) ? " on" : "") + '" data-l="' + l.id + '"><i>' + (l.ids.includes(id) ? "✓" : "") + "</i>" + esc(l.name) + "</div>").join("") + '<label>新しい再生リスト</label><input type="text" id="nl" autocomplete="off"><div class="btns"><button id="dClose">閉じる</button><button class="pri" id="dMake">作成</button></div>');
+  draw(); const bind = () => { $("dlg").querySelectorAll(".chk").forEach(c => c.onclick = () => { const k = c.dataset.l;
+      if (k === "favs") ST.favs = isFav(id) ? ST.favs.filter(x => x !== id) : [id].concat(ST.favs); else { const l = ST.lists.find(x => x.id === k); l.ids = l.ids.includes(id) ? l.ids.filter(x => x !== id) : l.ids.concat(id); }
+      stChanged(true); draw(); bind(); });
+    $("dClose").onclick = () => { closeDlg(); route(); }; $("dMake").onclick = () => { const n = $("nl").value.trim(); if (!n) return $("nl").focus(); ST.lists.push({ id: "l" + Date.now().toString(36), name: n, ids: [id] }); stChanged(true); draw(); bind(); toast("「" + n + "」に保存したよ"); }; };
+  bind(); }
+function tagDialog(id){ const all = {}; Object.values(ST.tags).forEach(a => a.forEach(t => all[t] = 1)); const cur = ST.tags[id] || [];
+  dlg('<h2>タグ</h2><label>スペースで区切って入れてね</label><input type="text" id="tg" value="' + esc(cur.join(" ")) + '" autocomplete="off"><div class="tags" id="tgs">' + Object.keys(all).filter(t => !cur.includes(t)).slice(0, 30).map(t => '<a data-t="' + esc(t) + '" style="cursor:pointer">#' + esc(t) + "</a>").join("") + '</div><div class="btns"><button id="dClose">やめる</button><button class="pri" id="dOk">保存</button></div>');
+  $("tgs").onclick = e => { const a = e.target.closest("a"); if (!a) return; const w = words($("tg").value); if (!w.includes(a.dataset.t)) w.push(a.dataset.t); $("tg").value = w.join(" ") + " "; a.remove(); };
+  $("dClose").onclick = closeDlg; $("dOk").onclick = () => { const w = words($("tg").value); if (w.length) ST.tags[id] = w; else delete ST.tags[id]; stChanged(true); closeDlg(); route(); toast("タグを保存したよ"); }; }
+function upDialog(){
+  dlg('<h2>動画をアップロード</h2><label>チャンネル（配信者さん）</label><select id="uCh">' + CH.filter(c => !c.other).map(c => '<option value="' + c.id + '">' + esc(c.name) + "</option>").join("") + '<option value="">その他（フォルダなし）</option><option value="+">＋ 新しいチャンネルを作る</option></select><div id="uNewW" style="display:none"><label>新しいチャンネルの名前</label><input type="text" id="uNew" autocomplete="off"></div><label>動画ファイル</label><input type="file" id="uF" accept="video/*" multiple><div class="prog" id="uP"><i></i></div><div class="vs" id="uInfo" style="margin-top:8px"></div><div class="btns"><button id="dClose">閉じる</button><button class="pri" id="uGo">アップロード</button></div>');
+  $("uCh").onchange = () => { $("uNewW").style.display = $("uCh").value === "+" ? "block" : "none"; };
+  $("dClose").onclick = closeDlg;
+  $("uGo").onclick = async () => { const fs = [...$("uF").files]; if (!fs.length) return toast("動画を選んでね"); const b = $("uGo"); b.disabled = true;
+    try { let pid = $("uCh").value; if (pid === "+") { const nm = $("uNew").value.trim(); if (!nm) { b.disabled = false; return toast("チャンネルの名前を入れてね"); } pid = await mkFolder(nm, await rootId()); } if (!pid) pid = await rootId();
+      $("uP").style.display = "block";
+      for (let i = 0; i < fs.length; i++) { const f = fs[i]; $("uInfo").textContent = (i + 1) + " / " + fs.length + "：" + f.name;
+        const init = await gfetch(GUP + "?uploadType=resumable&fields=id", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": f.type || "video/mp4" }, body: JSON.stringify({ name: f.name, parents: [pid] }) });
+        const loc = init.headers.get("Location"); if (!loc) throw new Error("upload");
+        await new Promise((ok, ng) => { const x = new XMLHttpRequest(); x.open("PUT", loc); x.upload.onprogress = e => { $("uP").firstElementChild.style.width = ((i + e.loaded / (e.total || f.size)) / fs.length * 100).toFixed(1) + "%"; }; x.onload = () => x.status < 300 ? ok() : ng(new Error("upload " + x.status)); x.onerror = () => ng(new Error("upload")); x.send(f); }); }
+      closeDlg(); toast(fs.length + " 本アップロードしたよ"); await refresh(); } catch (e) { b.disabled = false; toast("アップロードできなかったよ（" + e.message + "）", 4000); } }; }
+
+// ===== ルーター =====
+function route(){
+  const h = decodeURIComponent(location.hash.slice(1) || "/"), [path, query] = h.split("?"), parts = path.split("/").filter(Boolean), q = new URLSearchParams(query || "");
+  const p = parts[0] || "home", m = $("main"); let key = p;
+  if (p !== "watch" && curId) { savePos(true); V.pause(); V.removeAttribute("src"); V.load(); curId = ""; clearInterval(nextT); }
+  document.body.classList.remove("drawer");
+  if (p === "watch") { const id = parts[1]; m.innerHTML = pageWatch(id, q.get("list") || ""); key = ""; if (BYID[id]) { startWatch(id, q.get("list") || ""); bindWatch(); } scrollTo(0, 0); }
+  else if (p === "c") { m.innerHTML = pageChannel(parts[1]); key = "c" + parts[1]; m.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { chSort = b.dataset.sort; route(); }); }
+  else if (p === "channels") m.innerHTML = pageChannels();
+  else if (p === "history" || p === "continue" || p === "favs") m.innerHTML = pageList(p);
+  else if (p === "list") { m.innerHTML = pageList("list", parts[1]); key = "list" + parts[1]; const d = $("delList"); if (d) d.onclick = () => { if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = "もう一度押すと削除"; return; } ST.lists = ST.lists.filter(x => x.id !== parts[1]); stChanged(true); location.hash = "#/you"; }; }
+  else if (p === "you") { m.innerHTML = pageYou(); const n = $("newList"); if (n) n.onclick = () => { dlg('<h2>新しい再生リスト</h2><input type="text" id="nl2" autocomplete="off"><div class="btns"><button id="dClose">やめる</button><button class="pri" id="dOk">作成</button></div>'); $("dClose").onclick = closeDlg; $("dOk").onclick = () => { const v = $("nl2").value.trim(); if (!v) return; ST.lists.push({ id: "l" + Date.now().toString(36), name: v, ids: [] }); stChanged(true); closeDlg(); route(); }; }; }
+  else if (p === "search") { const s = parts.slice(1).join("/"); $("q").value = s; m.innerHTML = pageSearch(s); key = ""; }
+  else { key = "home"; m.innerHTML = pageHome(); m.querySelectorAll("[data-chip]").forEach(b => b.onclick = () => { homeChip = b.dataset.chip; route(); }); }
+  const ch = $("clrHist"); if (ch) ch.onclick = () => { if (!ch.dataset.sure) { ch.dataset.sure = 1; ch.textContent = "もう一度押すと消えるよ"; return; } ST.hist = []; stChanged(true); route(); };
+  setSide(key); PAGE = p; observe(); document.body.classList.toggle("wp", p === "watch");
+}
+addEventListener("hashchange", route);
+$("bMenu").onclick = () => { if (innerWidth <= 790 || PAGE === "watch") document.body.classList.toggle("drawer"); else document.body.classList.toggle("mini"); };
+$("scrim").onclick = () => document.body.classList.remove("drawer");
+$("sform").onsubmit = e => { e.preventDefault(); const s = $("q").value.trim(); if (s) { location.hash = "#/search/" + encodeURIComponent(s); $("sbar").classList.remove("open"); $("q").blur(); } };
+$("sShow").onclick = () => { $("sbar").classList.add("open"); setTimeout(() => $("q").focus(), 30); };
+$("sBack").onclick = () => $("sbar").classList.remove("open");
+$("bUp").onclick = () => tokValid() ? upDialog() : token().then(upDialog);
+$("bMe").onclick = () => { if (!tokValid()) { $("login").classList.add("on"); return; } dlg('<h2>アカウント</h2><div class="vs" style="line-height:1.9">動画は Google ドライブの「My Tube」フォルダから読み込んでいるよ。<br>配信者さんの名前のフォルダを作って動画を入れると、チャンネルになるよ。<br>フォルダに「icon.jpg」という画像を入れると、チャンネルのアイコンになるよ。</div><div class="btns"><button id="dSync">最新の状態に更新</button><button class="pri" id="dClose">閉じる</button></div>'); $("dClose").onclick = closeDlg; $("dSync").onclick = () => { closeDlg(); refresh(); }; };
+async function refresh(){ toast("ドライブを読みこみ中…", 8000); try { await pullState(); await loadAll(); toast("最新の状態にしたよ"); } catch (e) { toast("読みこめなかったよ（" + e.message + "）", 4000); } route(); }
+
+// ===== はじめる =====
+(async () => { meState(); const had = loadCache(); route();
+  if (!tokValid()) { try { if (localStorage.getItem("mt_in") !== "1" || !had) $("login").classList.add("on"); } catch (e) {} }
+  try { await token(); await pullState(); await loadAll(); if (PAGE !== "watch") route(); else setSide(""); } catch (e) { toast("読みこめなかったよ（" + e.message + "）", 4000); } })();
+setInterval(() => { if (ST.t && ST.t > lastPush && Date.now() - lastPush > 30000) pushState(); }, 30000);
+</script>
+</body>
+</html>
