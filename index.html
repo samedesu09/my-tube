@@ -192,6 +192,7 @@ main{padding:calc(var(--hd) + env(safe-area-inset-top)) 24px 40px calc(var(--sb)
 /* ログイン */
 #login{position:fixed;inset:0;background:var(--bg);z-index:100;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;text-align:center;padding:20px}
 #login.on{display:flex}
+#relog{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 66px);z-index:90;display:none;border:0;border-radius:20px;padding:10px 18px;background:#3ea6ff;color:#0f0f0f;font-weight:700;box-shadow:0 4px 18px rgba(0,0,0,.55);cursor:pointer;white-space:nowrap}#relog.on{display:block}
 #login .logo{font-size:34px}#login .logo i{width:52px;height:36px;border-radius:11px}
 #login p{color:var(--sub);line-height:1.9;margin:0}
 #login button{border:1px solid #3a3a3a;background:none;border-radius:20px;padding:10px 20px;cursor:pointer;font-weight:600;color:#3ea6ff}
@@ -259,11 +260,22 @@ const tokValid = () => TK && TK.exp > Date.now() + 90000;
 function tkDone(err){ const w = tkWait; tkWait = []; w.forEach(f => err ? f[1](err) : f[0](TK.token)); }
 function initTC(){ if (tc || !(window.google && google.accounts && google.accounts.oauth2)) return;
   tc = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE,
-    callback: r => { if (r && r.access_token) { TK = { token: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 }; try { localStorage.setItem("mt_tk", JSON.stringify(TK)); localStorage.setItem("mt_in", "1"); } catch (e) {} swToken(); $("login").classList.remove("on"); meState(); tkDone(); } else tkDone(new Error("login")); },
-    error_callback: () => { $("lgMsg").textContent = "ログインできなかったよ。もう一度押してね"; } }); }
-function token(){ if (tokValid()) return Promise.resolve(TK.token); return new Promise((ok, ng) => { tkWait.push([ok, ng]); $("login").classList.add("on"); }); }
-$("btnLogin").onclick = () => { initTC(); if (!tc) { $("lgMsg").textContent = "準備中…少し待ってもう一度押してね"; return; } let again = false; try { again = localStorage.getItem("mt_in") === "1"; } catch (e) {} tc.requestAccessToken(again ? { prompt: "" } : {}); };
+    callback: r => { if (r && r.access_token) { TK = { token: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 }; try { localStorage.setItem("mt_tk", JSON.stringify(TK)); localStorage.setItem("mt_in", "1"); } catch (e) {} swToken(); $("login").classList.remove("on"); RL.classList.remove("on"); meState(); tkDone(); saveEmail(); } else needLogin(); },
+    error_callback: () => { $("lgMsg").textContent = "ログインできなかったよ。もう一度押してね"; needLogin(); } }); }
+function token(){ if (tokValid()) return Promise.resolve(TK.token); return new Promise((ok, ng) => { tkWait.push([ok, ng]); needLogin(); }); }
+$("btnLogin").onclick = () => { initTC(); if (!tc) { $("lgMsg").textContent = "準備中…少し待ってもう一度押してね"; return; } let again = false; try { again = localStorage.getItem("mt_in") === "1"; } catch (e) {} if (again) renew(); else tc.requestAccessToken({}); };
 function meState(){ $("bMe").classList.toggle("off", !tokValid()); }
+// ログインの自動延長（Google の鍵は1時間で切れるので、タップしたときにこっそり延長する）
+const RL = document.createElement("button"); RL.id = "relog"; document.body.appendChild(RL);
+const wasIn = () => { try { return localStorage.getItem("mt_in") === "1"; } catch (e) { return false; } };
+let lastRenew = 0;
+function renew(){ initTC(); if (!tc) return; lastRenew = Date.now(); let h = ""; try { h = localStorage.getItem("mt_email") || ""; } catch (e) {} tc.requestAccessToken(h ? { prompt: "", login_hint: h } : { prompt: "" }); }
+function needLogin(){ if (tokValid()) return; if (wasIn()) { RL.textContent = "🔑 タップしてログインを続ける"; RL.classList.add("on"); } else $("login").classList.add("on"); }
+RL.onclick = () => renew();
+async function saveEmail(){ try { if (localStorage.getItem("mt_email")) return; const j = await gjson("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)"); if (j.user && j.user.emailAddress) localStorage.setItem("mt_email", j.user.emailAddress); } catch (e) {} }
+document.addEventListener("click", e => { if (e.target === RL || !wasIn() || !TK || Date.now() - lastRenew < 60000) return; if (TK.exp - Date.now() < 15 * 60000) renew(); }, true);
+setInterval(() => { if (!wasIn() || !TK || RL.classList.contains("on") || !curId || V.paused) return; const left = TK.exp - Date.now();
+  if (left < 6 * 60000) { RL.textContent = left > 90000 ? "🔑 タップでログインを延長してね" : "🔑 タップしてログインを続ける"; RL.classList.add("on"); } }, 20000);
 // 見張り役（Service Worker）：鍵をつけて少しずつ読み込む
 let SWOK = false;
 function swToken(){ const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c && tokValid()) c.postMessage({ token: TK.token }); }
