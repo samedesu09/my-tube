@@ -175,6 +175,12 @@ main{padding:calc(var(--hd) + env(safe-area-inset-top)) 24px 40px calc(var(--sb)
 .chnew{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);border:0;border-radius:16px;padding:6px 14px;background:#3ea6ff;color:#0f0f0f;font-weight:700;cursor:pointer;display:none;white-space:nowrap}.chnew.on{display:block}
 @media(max-width:1016px){.chat{height:42vh;margin:12px 0 4px}}
 @media(max-width:790px){.chat{border-radius:0;border-left:0;border-right:0;margin:0}}
+.umenu{position:fixed;top:calc(var(--hd) + env(safe-area-inset-top) - 4px);right:12px;z-index:95;background:#282828;border-radius:12px;min-width:260px;padding:8px 0;box-shadow:0 8px 28px rgba(0,0,0,.55)}
+.umenu .uh{display:flex;gap:14px;align-items:center;padding:10px 16px 14px;border-bottom:1px solid #3a3a3a;margin-bottom:8px}
+.umenu .uh .me{width:40px;height:40px;font-size:18px;cursor:default}
+.umenu a{display:flex;align-items:center;gap:16px;padding:10px 16px;cursor:pointer;font-size:14px}
+.umenu a:hover{background:#3a3a3a}
+.umenu svg{width:22px;height:22px;flex:none}
 .dlg{background:#212121;border-radius:12px;width:100%;max-width:440px;max-height:86vh;overflow-y:auto;padding:20px}
 .dlg h2{margin:0 0 14px;font-size:18px}
 .dlg label{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
@@ -390,8 +396,7 @@ function sideHtml(r){
   const chs = CH.slice().sort((a, b) => (b.last || "").localeCompare(a.last || ""));
   return nv("#/", IC.home, "ホーム", "home") + nv("#/channels", IC.ch, "チャンネル", "channels") + nv("#/history", IC.hist, "履歴", "history") + nv("#/you", IC.list, "マイページ", "you")
     + '<div class="sh"><b>マイページ ›</b>' + nv("#/continue", IC.cont, "続きを見る", "continue") + nv("#/favs", IC.fav, "お気に入り", "favs") + ST.lists.map(l => nv("#/list/" + l.id, IC.list, esc(l.name), "list" + l.id)).join("") + "</div>"
-    + '<div class="sh ch"><b>チャンネル</b>' + chs.map(c => '<a class="nv' + (r === "c" + c.id ? " on" : "") + '" href="#/c/' + c.id + '">' + avatar(c) + "<span>" + esc(c.name) + "</span></a>").join("") + "</div>"
-    + '<div class="sh ch"><a class="nv" id="nSync">' + IC.sync + "<span>最新の状態に更新</span></a></div>"; }
+    + '<div class="sh ch"><b>チャンネル</b>' + chs.map(c => '<a class="nv' + (r === "c" + c.id ? " on" : "") + '" href="#/c/' + c.id + '">' + avatar(c) + "<span>" + esc(c.name) + "</span></a>").join("") + "</div>"; }
 
 // ===== 画面（ページ） =====
 let PAGE = "", homeChip = "all", chSort = "new";
@@ -629,7 +634,18 @@ $("sform").onsubmit = e => { e.preventDefault(); const s = $("q").value.trim(); 
 $("sShow").onclick = () => { $("sbar").classList.add("open"); setTimeout(() => $("q").focus(), 30); };
 $("sBack").onclick = () => $("sbar").classList.remove("open");
 $("bUp").onclick = () => tokValid() ? upDialog() : token().then(upDialog);
-$("bMe").onclick = () => { if (!tokValid()) { $("login").classList.add("on"); return; } dlg('<h2>アカウント</h2><div class="vs" style="line-height:1.9">動画は Google ドライブの「My Tube」フォルダから読み込んでいるよ。<br>配信者さんの名前のフォルダを作って動画を入れると、チャンネルになるよ。<br>フォルダに「icon.jpg」という画像を入れると、チャンネルのアイコンになるよ。<br>「header.jpg」という画像を入れると、チャンネルページの上のヘッダーになるよ。</div><div class="btns"><button id="dSync">最新の状態に更新</button><button class="pri" id="dClose">閉じる</button></div>'); $("dClose").onclick = closeDlg; $("dSync").onclick = () => { closeDlg(); refresh(); }; };
+$("bMe").onclick = e => { e.stopPropagation(); if (!tokValid() && !wasIn()) { $("login").classList.add("on"); return; } let m = $("umenu"); if (m) { m.remove(); return; }
+  let em = ""; try { em = localStorage.getItem("mt_email") || ""; } catch (x) {}
+  m = document.createElement("div"); m.id = "umenu"; m.className = "umenu";
+  m.innerHTML = '<div class="uh"><div class="me">M</div><div><b>MyTube</b><div class="vs">' + esc(em || "Google ドライブ") + "</div></div></div>"
+    + '<a id="uSync">' + IC.sync + "最新の状態に更新</a>"
+    + (tokValid() ? "" : '<a id="uLogin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg>ログインを続ける</a>')
+    + '<a id="uHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>使い方</a>';
+  document.body.appendChild(m);
+  $("uSync").onclick = () => { m.remove(); refresh(); };
+  if ($("uLogin")) $("uLogin").onclick = () => { m.remove(); renew(); };
+  $("uHelp").onclick = () => { m.remove(); dlg('<h2>使い方</h2><div class="vs" style="line-height:1.9">動画は Google ドライブの「My Tube」フォルダから読み込んでいるよ。<br>配信者さんの名前のフォルダを作って動画を入れると、チャンネルになるよ。<br>フォルダに「icon.jpg」を入れるとチャンネルのアイコン、「header.jpg」を入れるとヘッダーになるよ。<br>チャンネルページのヘッダーを7回続けてタップすると、アイコンとヘッダーを編集できるよ。<br>再生画面の「チャットを追加」から、Twitch のチャットのファイルを入れられるよ。</div><div class="btns"><button class="pri" id="dClose">閉じる</button></div>'); $("dClose").onclick = closeDlg; }; };
+document.addEventListener("click", e => { const m = $("umenu"); if (m && !m.contains(e.target)) m.remove(); });
 async function refresh(){ toast("ドライブを読みこみ中…", 8000); try { await pullState(); await loadAll(); toast("最新の状態にしたよ"); } catch (e) { toast("読みこめなかったよ（" + e.message + "）", 4000); } route(); }
 
 // ===== はじめる =====
