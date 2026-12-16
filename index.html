@@ -100,7 +100,7 @@ main{padding:calc(var(--hd) + env(safe-area-inset-top)) 24px 40px calc(var(--sb)
 .watch{display:grid;grid-template-columns:minmax(0,1fr) 402px;gap:24px;max-width:1750px;margin:0 auto;padding-top:24px}
 @media(max-width:1016px){.watch{grid-template-columns:minmax(0,1fr);padding-top:0}}
 .pbox{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;max-height:calc(100vh - 170px);display:flex;align-items:center;justify-content:center}
-@media(max-width:790px){.pbox{border-radius:0;position:sticky;top:calc(var(--hd) + env(safe-area-inset-top));z-index:20;max-height:none}}
+@media(max-width:790px){.pbox{border-radius:0;max-height:none}}
 .pbox video{width:100%;height:100%;background:#000;display:block}
 .pld{position:absolute;inset:0;display:grid;place-items:center;color:#ddd;font-size:13px;pointer-events:none}
 .spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;animation:sp 1s linear infinite;margin:0 auto 10px}
@@ -181,6 +181,38 @@ main{padding:calc(var(--hd) + env(safe-area-inset-top)) 24px 40px calc(var(--sb)
 .umenu a{display:flex;align-items:center;gap:16px;padding:10px 16px;cursor:pointer;font-size:14px}
 .umenu a:hover{background:#3a3a3a}
 .umenu svg{width:22px;height:22px;flex:none}
+.pwrap{position:relative}
+.pwrap .pbox{border-radius:12px 12px 0 0}
+.pwrap video{cursor:pointer}
+.cbar{background:#181818;border-radius:0 0 12px 12px;padding:4px 10px 6px;user-select:none;-webkit-user-select:none}
+.seek{position:relative;height:18px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.seek .tr{position:relative;width:100%;height:4px;background:rgba(255,255,255,.2);border-radius:2px;transition:height .1s}
+.seek:hover .tr,.seek.drag .tr{height:6px}
+.seek .bf{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.35);border-radius:2px}
+.seek .pg{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ac);border-radius:2px}
+.seek .kn{position:absolute;top:50%;left:0;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:var(--ac);transform:scale(0);transition:transform .1s}
+.seek:hover .kn,.seek.drag .kn{transform:scale(1)}
+@media(hover:none){.seek .kn{transform:scale(1)}}
+.seek .tip{position:absolute;bottom:20px;transform:translateX(-50%);background:rgba(0,0,0,.85);padding:2px 6px;border-radius:4px;font-size:12px;display:none;pointer-events:none;white-space:nowrap}
+.seek:hover .tip,.seek.drag .tip{display:block}
+.crow{display:flex;align-items:center;gap:2px}
+.cb{width:40px;height:40px;border:0;background:none;color:#fff;display:grid;place-items:center;cursor:pointer;border-radius:50%;flex:none;padding:0}
+.cb:hover{background:rgba(255,255,255,.1)}
+.cb svg{width:24px;height:24px}
+.cb.big svg{width:30px;height:30px}
+.cb:disabled{opacity:.35;cursor:default;background:none}
+.cb.rt{width:auto;padding:0 10px;border-radius:16px;font-size:13px;font-weight:700}
+.vwrap{display:flex;align-items:center}
+.vol{width:0;overflow:hidden;transition:width .2s;display:flex;align-items:center}
+.vwrap:hover .vol,.vol:focus-within{width:76px}
+.vol input{width:68px;accent-color:#fff;margin-left:4px}
+.ctime{font-size:13px;color:#ddd;margin-left:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.crow .sp{flex:1}
+.pwrap:fullscreen{display:flex;flex-direction:column;background:#000;width:100%;height:100%}
+.pwrap:fullscreen .pbox{flex:1;max-height:none;aspect-ratio:auto;border-radius:0}
+.pwrap:fullscreen .cbar{border-radius:0}
+@media(max-width:790px){.pwrap{position:sticky;top:calc(var(--hd) + env(safe-area-inset-top));z-index:20;background:#000}.pwrap .pbox{border-radius:0}.cbar{border-radius:0;padding:2px 4px 4px}.cb{width:36px;height:36px}.cb svg{width:22px;height:22px}.cb.big svg{width:28px;height:28px}.ctime{font-size:12px;margin-left:4px}}
+@media(max-width:400px){#cBack,#cFwd{display:none}}
 .dlg{background:#212121;border-radius:12px;width:100%;max-width:440px;max-height:86vh;overflow-y:auto;padding:20px}
 .dlg h2{margin:0 0 14px;font-size:18px}
 .dlg label{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
@@ -439,7 +471,7 @@ function pageSearch(q){ const ws = q.toLowerCase().split(/\s+/).filter(Boolean);
     + '<div class="lst big">' + hits.map(v => rowItem(v)).join("") + "</div>"; }
 
 // ===== 再生ページ =====
-const V = document.createElement("video"); V.controls = true; V.playsInline = true; V.preload = "metadata"; V.setAttribute("playsinline", "");
+const V = document.createElement("video"); V.controls = false; V.playsInline = true; V.preload = "metadata"; V.setAttribute("playsinline", "");
 let curId = "", curQ = "", loadTok = 0, lastSave = 0, rate = 1, loop1 = false, nextT = null;
 try { rate = +localStorage.getItem("mt_rate") || 1; } catch (e) {}
 function queueFor(v, q){ if (q === "favs") return ST.favs.map(x => BYID[x]).filter(Boolean); const l = q && ST.lists.find(x => x.id === q); if (l) return l.ids.map(x => BYID[x]).filter(Boolean);
@@ -448,7 +480,7 @@ function queueFor(v, q){ if (q === "favs") return ST.favs.map(x => BYID[x]).filt
 function nextOf(v, q){ const Q = queueFor(v, q), i = Q.findIndex(x => x.id === v.id); return Q[i + 1] || (q ? Q[0] : null); }
 function pageWatch(id, q){ const v = BYID[id]; if (!v) return '<div class="empty"><b>動画が見つからないよ</b>「最新の状態に更新」をためしてね</div>';
   const tags = ST.tags[id] || [], Q = queueFor(v, q), ql = q ? "?list=" + q : "", lname = q === "favs" ? "お気に入り" : q ? ((ST.lists.find(x => x.id === q) || {}).name || "") : "";
-  return '<div class="watch"><div><div class="pbox" id="pbox"><div class="pld" id="pld"><div><div class="spin"></div><span id="pldTx">読み込み中</span></div></div><div class="nextov" id="nextov"></div></div>'
+  return '<div class="watch"><div><div class="pwrap" id="pwrap"><div class="pbox" id="pbox"><div class="pld" id="pld"><div><div class="spin"></div><span id="pldTx">読み込み中</span></div></div><div class="nextov" id="nextov"></div></div>' + cbarHtml() + '</div>'
     + '<div class="wt">' + esc(title(v)) + '</div><div class="wbody"><div class="own"><a href="#/c/' + v.ch.id + '">' + avatar(v.ch) + '</a><div><a class="nm" href="#/c/' + v.ch.id + '">' + esc(v.ch.name) + '</a><div class="cnt">動画 ' + (v.ch.vids || []).length + " 本</div></div>"
     + '<div class="acts"><button class="pill' + (isFav(id) ? " on" : "") + '" id="aFav">' + (isFav(id) ? IC.favOn : IC.fav) + 'お気に入り</button><button class="pill" id="aList">' + IC.add + '保存</button><button class="pill" id="aTag">' + IC.tag + 'タグ</button><button class="pill" id="aChat">' + IC.chat + (v.chat ? "チャット" : "チャットを追加") + "</button>"
     + '<span class="pill">' + IC.spd + '<select id="aRate">' + [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => '<option value="' + r + '"' + (r === rate ? " selected" : "") + ">" + (r === 1 ? "標準" : r + "x") + "</option>").join("") + '</select></span><button class="pill' + (loop1 ? " on" : "") + '" id="aLoop">' + IC.loop + "リピート</button></div></div>"
@@ -520,6 +552,67 @@ function upDialog(){
         await new Promise((ok, ng) => { const x = new XMLHttpRequest(); x.open("PUT", loc); x.upload.onprogress = e => { $("uP").firstElementChild.style.width = ((i + e.loaded / (e.total || f.size)) / fs.length * 100).toFixed(1) + "%"; }; x.onload = () => x.status < 300 ? ok() : ng(new Error("upload " + x.status)); x.onerror = () => ng(new Error("upload")); x.send(f); }); }
       closeDlg(); toast(fs.length + " 本アップロードしたよ"); await refresh(); } catch (e) { b.disabled = false; toast("アップロードできなかったよ（" + e.message + "）", 4000); } }; }
 
+// ===== コントロールバー（動画の下） =====
+const CI = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg>',
+  b10: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 3.5v4h4"/><text x="12.5" y="15.6" font-size="7.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg>',
+  f10: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M20 3.5v4h-4"/><text x="11.5" y="15.6" font-size="7.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg>',
+  vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path d="M16 9l5 6M21 9l-5 6"/></svg>',
+  pip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor" stroke="none"/></svg>',
+  fs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  fsx: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+};
+function cbarHtml(){ return '<div class="cbar" id="cbar"><div class="seek" id="seek"><div class="tr"><div class="bf" id="sBf"></div><div class="pg" id="sPg"></div></div><div class="kn" id="sKn"></div><div class="tip" id="sTip"></div></div><div class="crow">'
+  + '<button class="cb" id="cPrev" title="前の動画">' + CI.prev + '</button><button class="cb" id="cBack" title="10秒戻す (J)">' + CI.b10 + '</button><button class="cb big" id="cPlay" title="再生 (K)">' + CI.play + '</button><button class="cb" id="cFwd" title="10秒進む (L)">' + CI.f10 + '</button><button class="cb" id="cNext" title="次の動画">' + CI.next + "</button>"
+  + '<span class="vwrap"><button class="cb" id="cMute" title="ミュート (M)">' + CI.vol + '</button><span class="vol"><input type="range" id="cVol" min="0" max="1" step="0.02" aria-label="音量"></span></span>'
+  + '<span class="ctime" id="cTime">0:00 / 0:00</span><span class="sp"></span><button class="cb rt" id="cRate" title="再生速度">1x</button>'
+  + (document.pictureInPictureEnabled ? '<button class="cb" id="cPip" title="ミニプレーヤー">' + CI.pip + "</button>" : "") + '<button class="cb" id="cFs" title="全画面 (F)">' + CI.fs + "</button></div></div>"; }
+let SEEKING = false;
+try { const sv = localStorage.getItem("mt_vol"); if (sv) { V.muted = sv[0] === "m"; V.volume = Math.min(1, Math.max(0, +sv.replace("m", "") || 0)); } } catch (e) {}
+function barUpd(){ const p = $("sPg"); if (!p) return; const d = V.duration, t = V.currentTime || 0, ok = d && isFinite(d);
+  if (!SEEKING) { p.style.width = $("sKn").style.left = ok ? (t / d * 100) + "%" : "0"; }
+  $("cTime").textContent = fmt(t) + " / " + (ok ? fmt(d) : "--:--");
+  let b = 0; try { for (let i = 0; i < V.buffered.length; i++) if (V.buffered.start(i) <= t + 1) b = Math.max(b, V.buffered.end(i)); } catch (e) {} $("sBf").style.width = ok ? Math.min(100, b / d * 100) + "%" : "0"; }
+function playUpd(){ const b = $("cPlay"); if (b) { b.innerHTML = V.paused ? CI.play : CI.pause; b.title = V.paused ? "再生 (K)" : "一時停止 (K)"; } }
+function volUpd(){ const b = $("cMute"); if (!b) return; b.innerHTML = V.muted || V.volume === 0 ? CI.mute : CI.vol; $("cVol").value = V.muted ? 0 : V.volume; }
+function rateUpd(){ const b = $("cRate"); if (b) b.textContent = V.playbackRate + "x"; }
+["timeupdate", "durationchange", "progress", "loadedmetadata", "seeked", "emptied"].forEach(ev => V.addEventListener(ev, barUpd));
+["play", "pause", "ended", "emptied"].forEach(ev => V.addEventListener(ev, playUpd));
+V.addEventListener("volumechange", () => { volUpd(); try { localStorage.setItem("mt_vol", (V.muted ? "m" : "") + V.volume); } catch (e) {} });
+V.addEventListener("ratechange", rateUpd);
+function togglePlay(){ if (V.paused) { const p = V.play(); if (p) p.catch(() => {}); } else V.pause(); }
+function skip(d){ if (!V.duration) return; V.currentTime = Math.max(0, Math.min(V.duration - 0.2, V.currentTime + d)); barUpd(); }
+function toggleFs(){ const w = $("pwrap");
+  if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  if (w && w.requestFullscreen) w.requestFullscreen().then(() => { try { screen.orientation.lock("landscape").catch(() => {}); } catch (e) {} }).catch(() => {});
+  else if (w && w.webkitRequestFullscreen) w.webkitRequestFullscreen(); else if (V.webkitEnterFullscreen) V.webkitEnterFullscreen(); }
+["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, () => { const b = $("cFs"); if (b) b.innerHTML = (document.fullscreenElement || document.webkitFullscreenElement) ? CI.fsx : CI.fs; }));
+function bindBar(){ const s = $("seek"); if (!s) return;
+  const pos = e => { const r = s.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+  const tip = f => { const d = V.duration; if (!d || !isFinite(d)) return; const t = $("sTip"); t.textContent = fmt(f * d); t.style.left = Math.min(Math.max(f * 100, 5), 95) + "%"; };
+  s.onpointerdown = e => { if (!V.duration) return; SEEKING = true; s.classList.add("drag"); try { s.setPointerCapture(e.pointerId); } catch (x) {} const f = pos(e); $("sPg").style.width = $("sKn").style.left = f * 100 + "%"; tip(f); };
+  s.onpointermove = e => { const f = pos(e); if (SEEKING) $("sPg").style.width = $("sKn").style.left = f * 100 + "%"; tip(f); };
+  s.onpointerup = s.onpointercancel = e => { if (!SEEKING) return; SEEKING = false; s.classList.remove("drag"); if (e.type === "pointerup" && V.duration) V.currentTime = pos(e) * V.duration; barUpd(); };
+  $("cPlay").onclick = togglePlay; $("cBack").onclick = () => skip(-10); $("cFwd").onclick = () => skip(10);
+  const v = BYID[curId]; $("cNext").disabled = !(v && nextOf(v, curQ));
+  $("cNext").onclick = () => { const n = BYID[curId] && nextOf(BYID[curId], curQ); if (n) location.hash = "#/watch/" + n.id + (curQ ? "?list=" + curQ : ""); };
+  $("cPrev").onclick = () => { if (V.currentTime > 3) { V.currentTime = 0; return; } const h = ST.hist.find(x => x.id !== curId && BYID[x.id]); if (h) location.hash = "#/watch/" + h.id; else V.currentTime = 0; };
+  $("cMute").onclick = () => { V.muted = !V.muted; if (!V.muted && V.volume === 0) V.volume = 0.5; };
+  $("cVol").oninput = e => { V.volume = +e.target.value; V.muted = V.volume === 0; };
+  $("cRate").onclick = () => { const L = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], r = L[(L.indexOf(V.playbackRate) + 1) % L.length] || 1, sel = $("aRate"); if (sel) { sel.value = r; sel.dispatchEvent(new Event("change")); } else V.playbackRate = r; };
+  if ($("cPip")) $("cPip").onclick = () => { (document.pictureInPictureElement ? document.exitPictureInPicture() : V.requestPictureInPicture()).catch(() => {}); };
+  $("cFs").onclick = toggleFs; V.onclick = togglePlay; V.ondblclick = toggleFs;
+  barUpd(); playUpd(); volUpd(); rateUpd(); }
+document.addEventListener("keydown", e => { if (PAGE !== "watch" || e.metaKey || e.ctrlKey || e.altKey) return; const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return; if ($("ov").classList.contains("on")) return;
+  const k = e.key.toLowerCase();
+  if (k === " " || k === "k") { e.preventDefault(); togglePlay(); } else if (k === "j") skip(-10); else if (k === "l") skip(10);
+  else if (k === "arrowleft") { e.preventDefault(); skip(-5); } else if (k === "arrowright") { e.preventDefault(); skip(5); } else if (k === "f") toggleFs(); else if (k === "m") V.muted = !V.muted; });
+
 // ===== チャットのリプレイ（Twitch のチャット JSON） =====
 let CHAT = null;
 const chatOff = () => { try { return localStorage.getItem("mt_chatoff") === "1"; } catch (e) { return false; } };
@@ -530,7 +623,7 @@ function parseChat(j){ const cs = j && (Array.isArray(j) ? j : j.comments); if (
     return [+c.content_offset_seconds || 0, u.display_name || u.name || "?", col, fr]; }).sort((a, b) => a[0] - b[0]); }
 function chatEl(c){ const d = document.createElement("div"); d.className = "cm";
   d.innerHTML = '<b style="color:' + (c[2] || "hsl(" + hue(c[1]) + ",70%,65%)") + '">' + esc(c[1]) + "</b>" + c[3].map(f => f[1] ? '<img src="https://static-cdn.jtvnw.net/emoticons/v2/' + encodeURIComponent(f[1]) + '/default/dark/1.0" alt="' + esc(f[0]) + '" title="' + esc(f[0]) + '">' : esc(f[0])).join(""); return d; }
-function placeChat(){ const c = $("chat"), up = document.querySelector(".upn"), pb = $("pbox"); if (!c || !up || !pb) return;
+function placeChat(){ const c = $("chat"), up = document.querySelector(".upn"), pb = $("pwrap"); if (!c || !up || !pb) return;
   if (innerWidth > 1016) { if (c.parentNode !== up) up.insertBefore(c, up.firstChild); } else if (c.previousElementSibling !== pb) pb.after(c); }
 addEventListener("resize", placeChat);
 async function mountChat(v){ CHAT = null; let c = $("chat"); const b = $("aChat"); if (b) b.classList.toggle("on", !!(v && v.chat && !chatOff()));
@@ -616,7 +709,7 @@ function route(){
   const p = parts[0] || "home", m = $("main"); let key = p;
   if (p !== "watch" && curId) { savePos(true); V.pause(); V.removeAttribute("src"); V.load(); curId = ""; clearInterval(nextT); }
   document.body.classList.remove("drawer"); if (p !== "c") CEDIT = "";
-  if (p === "watch") { const id = parts[1]; m.innerHTML = pageWatch(id, q.get("list") || ""); key = ""; if (BYID[id]) { startWatch(id, q.get("list") || ""); bindWatch(); mountChat(BYID[id]); } scrollTo(0, 0); }
+  if (p === "watch") { const id = parts[1]; m.innerHTML = pageWatch(id, q.get("list") || ""); key = ""; if (BYID[id]) { startWatch(id, q.get("list") || ""); bindWatch(); bindBar(); mountChat(BYID[id]); } scrollTo(0, 0); }
   else if (p === "c") { m.innerHTML = pageChannel(parts[1]); key = "c" + parts[1]; m.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { chSort = b.dataset.sort; route(); }); bindChEdit(parts[1]); }
   else if (p === "channels") m.innerHTML = pageChannels();
   else if (p === "history" || p === "continue" || p === "favs") m.innerHTML = pageList(p);
