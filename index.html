@@ -259,7 +259,9 @@ async function gq(q, fields, order){ const out = []; let pt = "";
     const j = await gjson(GAPI + "?" + qs(p)); out.push.apply(out, j.files || []); pt = j.nextPageToken || ""; } while (pt); return out; }
 const mkFolder = (name, parent) => gjson(GAPI + "?fields=id", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parent ? { name: name, mimeType: FOLDER, parents: [parent] } : { name: name, mimeType: FOLDER }) }).then(j => j.id);
 let ROOT = null, DATA_ID = null;
-async function rootId(){ if (ROOT) return ROOT; const f = await gq("name='My Tube' and mimeType='" + FOLDER + "' and trashed=false and 'me' in owners", "id", "createdTime"); return ROOT = f.length ? f[0].id : await mkFolder("My Tube"); }
+const memo = fn => { let p = null; return () => p || (p = fn().catch(e => { p = null; throw e; })); };
+const rootId = memo(() => _rootId()), dataId = memo(() => _dataId());
+async function _rootId(){ if (ROOT) return ROOT; const f = await gq("name='My Tube' and mimeType='" + FOLDER + "' and trashed=false and 'me' in owners", "id", "createdTime"); return ROOT = f.length ? f[0].id : await mkFolder("My Tube"); }
 
 // ===== データ（チャンネル・動画・視聴記録） =====
 let CH = [], VID = [], BYID = {}, ST = { plays: {}, hist: [], favs: [], tags: {}, lists: [], durs: {}, auto: true };
@@ -273,7 +275,7 @@ function mergeState(a, b){ if (!b) return a; const o = Object.assign({}, a);
   const hm = {}; (b.hist || []).concat(a.hist || []).forEach(h => { if (!hm[h.id] || h.t > hm[h.id].t) hm[h.id] = h; }); o.hist = Object.values(hm).sort((x, y) => y.t - x.t).slice(0, 500);
   if ((b.t || 0) > (a.t || 0)) { o.favs = b.favs || []; o.tags = b.tags || {}; o.lists = b.lists || []; o.cnt = b.cnt || {}; o.auto = b.auto !== false; } else { o.cnt = a.cnt || b.cnt || {}; }
   o.t = Math.max(a.t || 0, b.t || 0); return o; }
-async function dataId(){ if (DATA_ID) return DATA_ID; const r = await rootId(); let d = await gq("'" + r + "' in parents and name='.mytube' and mimeType='" + FOLDER + "' and trashed=false", "id"); const dir = d.length ? d[0].id : await mkFolder(".mytube", r);
+async function _dataId(){ if (DATA_ID) return DATA_ID; const r = await rootId(); let d = await gq("'" + r + "' in parents and name='.mytube' and mimeType='" + FOLDER + "' and trashed=false", "id"); const dir = d.length ? d[0].id : await mkFolder(".mytube", r);
   const f = await gq("'" + dir + "' in parents and name='state.json' and trashed=false", "id", "modifiedTime desc");
   DATA_ID = f.length ? f[0].id : (await gjson(GAPI + "?fields=id", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "state.json", parents: [dir], mimeType: "application/json" }) })).id; return DATA_ID; }
 async function pullState(){ try { const id = await dataId(), tx = await (await gfetch(GAPI + "/" + id + "?alt=media")).text(); if (tx) ST = mergeState(ST, JSON.parse(tx)); saveLocal(); } catch (e) {} }
