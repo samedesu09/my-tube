@@ -216,6 +216,16 @@ main{padding:calc(var(--hd) + env(safe-area-inset-top)) 24px 40px calc(var(--sb)
 .dprev{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 .pwrap.dp .pbox{border-radius:12px}
 @media(max-width:790px){.pwrap.dp .pbox{border-radius:0}}
+.desc .dmeta{display:flex;align-items:center;gap:8px}
+.dedit{margin-left:auto;display:flex;align-items:center;gap:4px;border:0;background:rgba(255,255,255,.08);color:inherit;border-radius:14px;padding:4px 10px;font-size:12px;cursor:pointer;flex:none}
+.dedit:hover{background:rgba(255,255,255,.16)}.dedit svg{width:15px;height:15px}
+.dtx{white-space:pre-wrap;word-break:break-word;margin-top:6px}
+.dtx.clamp{max-height:60px;overflow:hidden}
+.dtx a{color:#3ea6ff}.dtx a.ts{cursor:pointer}
+.dnone{color:var(--sub)}
+.dmore{border:0;background:none;color:inherit;font-weight:600;padding:4px 0 0;cursor:pointer}
+.dfile{color:var(--sub);font-size:12px;margin-top:10px;word-break:break-all}
+.dlg textarea{width:100%;background:#121212;border:1px solid #3a3a3a;border-radius:8px;padding:10px 12px;outline:none;color:inherit;font:inherit;line-height:1.6;resize:vertical}
 .dlg{background:#212121;border-radius:12px;width:100%;max-width:440px;max-height:86vh;overflow-y:auto;padding:20px}
 .dlg h2{margin:0 0 14px;font-size:18px}
 .dlg label{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
@@ -352,6 +362,7 @@ function mergeState(a, b){ if (!b) return a; const o = Object.assign({}, a);
   o.plays = Object.assign({}, b.plays || {}); Object.keys(a.plays || {}).forEach(k => { if (!o.plays[k] || (a.plays[k].t || 0) > (o.plays[k].t || 0)) o.plays[k] = a.plays[k]; });
   o.durs = Object.assign({}, b.durs || {}, a.durs || {});
   const hm = {}; (b.hist || []).concat(a.hist || []).forEach(h => { if (!hm[h.id] || h.t > hm[h.id].t) hm[h.id] = h; }); o.hist = Object.values(hm).sort((x, y) => y.t - x.t).slice(0, 500);
+  o.desc = Object.assign({}, b.desc || {}); Object.keys(a.desc || {}).forEach(k => { if (!o.desc[k] || (a.desc[k].t || 0) > (o.desc[k].t || 0)) o.desc[k] = a.desc[k]; });
   if ((b.t || 0) > (a.t || 0)) { o.favs = b.favs || []; o.tags = b.tags || {}; o.lists = b.lists || []; o.cnt = b.cnt || {}; o.auto = b.auto !== false; } else { o.cnt = a.cnt || b.cnt || {}; }
   o.t = Math.max(a.t || 0, b.t || 0); return o; }
 async function _dataId(){ if (DATA_ID) return DATA_ID; const r = await rootId(); let d = await gq("'" + r + "' in parents and name='.mytube' and mimeType='" + FOLDER + "' and trashed=false", "id"); const dir = d.length ? d[0].id : await mkFolder(".mytube", r);
@@ -467,7 +478,7 @@ function pageYou(){ const sec = (t, href, vs, q) => '<div class="pg-h" style="fo
     + '<div class="pg-h" style="font-size:20px;display:flex;align-items:center;gap:12px">再生リスト<button class="pill" id="newList" style="margin-left:auto">＋ 新しいリスト</button></div>'
     + '<div class="lst">' + (ST.lists.length ? ST.lists.map(l => { const v = BYID[l.ids[0]]; return '<a class="row" href="#/list/' + l.id + '">' + (v ? thumbBox(v) : '<div class="th"></div>') + '<div class="mt"><div class="vt">' + esc(l.name) + '</div><div class="vs">' + l.ids.length + " 本</div></div></a>"; }).join("") : '<div class="vs" style="padding:0 12px">まだないよ</div>') + "</div>"; }
 function pageSearch(q){ const ws = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = VID.filter(v => { const s = (title(v) + " " + v.ch.name + " " + (ST.tags[v.id] || []).join(" ")).toLowerCase(); return ws.every(w => s.includes(w)); });
+  const hits = VID.filter(v => { const s = (title(v) + " " + v.ch.name + " " + (ST.tags[v.id] || []).join(" ") + " " + descOf(v)).toLowerCase(); return ws.every(w => s.includes(w)); });
   const chs = CH.filter(c => ws.every(w => c.name.toLowerCase().includes(w)));
   return '<div class="pg-h" style="font-size:16px;color:var(--sub);font-weight:400">「' + esc(q) + "」の検索結果 " + hits.length + " 件</div>"
     + chs.map(c => '<a class="row" href="#/c/' + c.id + '" style="align-items:center;margin-bottom:16px"><div style="width:246px;display:grid;place-items:center">' + avatar(c, "") + '</div><div><div class="vt">' + esc(c.name) + '</div><div class="vs">動画 ' + c.vids.length + " 本</div></div></a>").join("")
@@ -487,7 +498,7 @@ function pageWatch(id, q){ const v = BYID[id]; if (!v) return '<div class="empty
     + '<div class="wt">' + esc(title(v)) + '</div><div class="wbody"><div class="own"><a href="#/c/' + v.ch.id + '">' + avatar(v.ch) + '</a><div><a class="nm" href="#/c/' + v.ch.id + '">' + esc(v.ch.name) + '</a><div class="cnt">動画 ' + (v.ch.vids || []).length + " 本</div></div>"
     + '<div class="acts"><button class="pill' + (isFav(id) ? " on" : "") + '" id="aFav">' + (isFav(id) ? IC.favOn : IC.fav) + 'お気に入り</button><button class="pill" id="aList">' + IC.add + '保存</button><button class="pill" id="aTag">' + IC.tag + 'タグ</button><button class="pill" id="aChat">' + IC.chat + (v.chat ? "チャット" : "チャットを追加") + "</button>"
     + '<span class="pill">' + IC.spd + '<select id="aRate">' + [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => '<option value="' + r + '"' + (r === rate ? " selected" : "") + ">" + (r === 1 ? "標準" : r + "x") + "</option>").join("") + '</select></span><button class="pill' + (loop1 ? " on" : "") + '" id="aLoop">' + IC.loop + "リピート</button></div></div>"
-    + '<div class="desc"><b>' + views(v) + "</b>" + (durOf(v) ? "・" + fmt(durOf(v)) : "") + (v.size ? "・" + (v.size / 1048576).toFixed(0) + " MB" : "") + "<br>" + esc(v.name) + '<div class="tags">' + tags.map(t => '<a href="#/search/' + encodeURIComponent(t) + '">#' + esc(t) + "</a>").join("") + "</div></div></div></div>"
+    + '<div class="desc" id="desc">' + descInner(v) + "</div></div></div>"
     + '<div class="upn"><h3>' + (lname ? esc(lname) : "次の動画") + '<span class="sw' + (ST.auto ? " on" : "") + '" id="aAuto">自動再生<i></i></span></h3><div class="lst">' + Q.filter(x => q || x.id !== id).map(x => rowItem(x, ql, x.id === id)).join("") + "</div></div></div>"; }
 function startWatch(id, q){
   const v = BYID[id]; if (!v) return; clearInterval(nextT); if (curId && curId !== id) savePos(true); curId = id; curQ = q || ""; const my = ++loadTok;
@@ -559,6 +570,27 @@ function upDialog(){
         const loc = init.headers.get("Location"); if (!loc) throw new Error("upload");
         await new Promise((ok, ng) => { const x = new XMLHttpRequest(); x.open("PUT", loc); x.upload.onprogress = e => { $("uP").firstElementChild.style.width = ((i + e.loaded / (e.total || f.size)) / fs.length * 100).toFixed(1) + "%"; }; x.onload = () => x.status < 300 ? ok() : ng(new Error("upload " + x.status)); x.onerror = () => ng(new Error("upload")); x.send(f); }); }
       closeDlg(); toast(fs.length + " 本アップロードしたよ"); await refresh(); } catch (e) { b.disabled = false; toast("アップロードできなかったよ（" + e.message + "）", 4000); } }; }
+
+// ===== 概要欄 =====
+const sizeTxt = n => n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : (n / 1048576).toFixed(0) + " MB";
+const descOf = v => (ST.desc && ST.desc[v.id] && ST.desc[v.id].s) || "";
+function descHtml(s){ return esc(s).replace(/(https?:\/\/[^\s<]+)|(^|[\s(（「])((?:\d{1,2}:)?\d{1,2}:\d{2})(?=$|[\s)）」、。,.!！?？~～])|(^|\s)#([^\s#<]+)/gm, (m, url, p1, ts, p2, tag) => {
+    if (url) return '<a href="' + url + '" target="_blank" rel="noopener">' + url + "</a>";
+    if (ts) return p1 + '<a class="ts" data-t="' + ts.split(":").reduce((a, x) => a * 60 + +x, 0) + '">' + ts + "</a>";
+    return p2 + '<a href="#/search/' + encodeURIComponent(tag) + '">#' + tag + "</a>"; }); }
+function descInner(v){ const tags = ST.tags[v.id] || [], d = descOf(v);
+  return '<div class="dmeta"><b>' + views(v) + "</b>" + (durOf(v) ? "・" + fmt(durOf(v)) : "") + (v.size ? "・" + sizeTxt(+v.size) : "") + '<button class="dedit" id="dEdit" title="概要を編集"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>編集</button></div>'
+    + (d ? '<div class="dtx clamp" id="dTx">' + descHtml(d) + '</div><button class="dmore" id="dMore">もっと見る</button>' : '<div class="dtx dnone">概要はまだないよ。「編集」から書けるよ</div>')
+    + '<div class="dfile">' + esc(v.name) + "</div>" + (tags.length ? '<div class="tags">' + tags.map(t => '<a href="#/search/' + encodeURIComponent(t) + '">#' + esc(t) + "</a>").join("") + "</div>" : ""); }
+function bindDesc(v){ if (!v || !$("desc")) return; const t = $("dTx"), m = $("dMore");
+  if (t && m) { requestAnimationFrame(() => { if (t.scrollHeight <= t.clientHeight + 2) m.style.display = "none"; }); m.onclick = () => { const c = t.classList.toggle("clamp"); m.textContent = c ? "もっと見る" : "一部を表示"; }; }
+  if (t) t.onclick = e => { const a = e.target.closest(".ts"); if (!a) return; e.preventDefault(); if (!V.parentNode || !V.getAttribute("src")) return toast("このプレーヤーでは時間に飛べないよ");
+    V.currentTime = +a.dataset.t; const p = V.play(); if (p) p.catch(() => {}); };
+  $("dEdit").onclick = () => {
+    dlg('<h2>概要を編集</h2><textarea id="dsT" rows="10">' + esc(descOf(v)) + '</textarea><div class="vs" style="margin-top:8px;line-height:1.7">「1:23:45」みたいに時間を書くと、タップでその場面に飛べるよ。<br>URL はリンクに、#タグ は検索リンクになるよ。</div><div class="btns"><button id="dClose">やめる</button><button class="pri" id="dOk">保存</button></div>');
+    setTimeout(() => $("dsT").focus(), 30); $("dClose").onclick = closeDlg;
+    $("dOk").onclick = () => { if (!ST.desc) ST.desc = {}; ST.desc[v.id] = { s: $("dsT").value.trim(), t: Date.now() }; stChanged(true); closeDlg();
+      const box = $("desc"); if (box && curId === v.id) { box.innerHTML = descInner(v); bindDesc(v); } toast("概要を保存したよ"); }; }; }
 
 // ===== コントロールバー（動画の下） =====
 const CI = {
@@ -717,7 +749,7 @@ function route(){
   const p = parts[0] || "home", m = $("main"); let key = p;
   if (p !== "watch" && curId) { savePos(true); V.pause(); V.removeAttribute("src"); V.load(); curId = ""; clearInterval(nextT); }
   document.body.classList.remove("drawer"); if (p !== "c") CEDIT = "";
-  if (p === "watch") { const id = parts[1]; m.innerHTML = pageWatch(id, q.get("list") || ""); key = ""; if (BYID[id]) { startWatch(id, q.get("list") || ""); bindWatch(); bindBar(); mountChat(BYID[id]); } scrollTo(0, 0); }
+  if (p === "watch") { const id = parts[1]; m.innerHTML = pageWatch(id, q.get("list") || ""); key = ""; if (BYID[id]) { startWatch(id, q.get("list") || ""); bindWatch(); bindBar(); bindDesc(BYID[id]); mountChat(BYID[id]); } scrollTo(0, 0); }
   else if (p === "c") { m.innerHTML = pageChannel(parts[1]); key = "c" + parts[1]; m.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { chSort = b.dataset.sort; route(); }); bindChEdit(parts[1]); }
   else if (p === "channels") m.innerHTML = pageChannels();
   else if (p === "history" || p === "continue" || p === "favs") m.innerHTML = pageList(p);
