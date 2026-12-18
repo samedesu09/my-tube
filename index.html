@@ -579,7 +579,7 @@ function descHtml(s){ return esc(s).replace(/(https?:\/\/[^\s<]+)|(^|[\s(（「]
     if (ts) return p1 + '<a class="ts" data-t="' + ts.split(":").reduce((a, x) => a * 60 + +x, 0) + '">' + ts + "</a>";
     return p2 + '<a href="#/search/' + encodeURIComponent(tag) + '">#' + tag + "</a>"; }); }
 function descInner(v){ const tags = ST.tags[v.id] || [], d = descOf(v);
-  return '<div class="dmeta"><b>' + views(v) + "</b>" + (durOf(v) ? "・" + fmt(durOf(v)) : "") + (v.size ? "・" + sizeTxt(+v.size) : "") + '<button class="dedit" id="dEdit" title="概要を編集"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>編集</button></div>'
+  return '<div class="dmeta"><b>' + ago(v.t) + "</b>" + (v.size ? "・" + sizeTxt(+v.size) : "") + '<button class="dedit" id="dEdit" title="概要を編集"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>編集</button></div>'
     + (d ? '<div class="dtx clamp" id="dTx">' + descHtml(d) + '</div><button class="dmore" id="dMore">もっと見る</button>' : '<div class="dtx dnone">概要はまだないよ。「編集」から書けるよ</div>')
     + '<div class="dfile">' + esc(v.name) + "</div>" + (tags.length ? '<div class="tags">' + tags.map(t => '<a href="#/search/' + encodeURIComponent(t) + '">#' + esc(t) + "</a>").join("") + "</div>" : ""); }
 function bindDesc(v){ if (!v || !$("desc")) return; const t = $("dTx"), m = $("dMore");
