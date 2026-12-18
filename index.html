@@ -381,7 +381,7 @@ async function loadAll(){
   const chs = folders.map(f => ({ id: f.id, name: f.name })), lists = await Promise.all([r].concat(chs.map(c => c.id)).map(id => gq("'" + id + "' in parents and trashed=false and (mimeType contains 'video/' or mimeType contains 'image/' or mimeType = 'application/json')", VF + ",parents")));
   const vids = [], chats = [], other = { id: r, name: "その他", other: true };
   lists.forEach((fs, i) => { const ch = i === 0 ? other : chs[i - 1];
-    fs.forEach(f => { if (/json/.test(f.mimeType)) { if (/\.chat\.json$/i.test(f.name)) chats.push([ch, f.name.slice(0, -10), f]); return; } if (/^image\//.test(f.mimeType)) { if (i > 0 && /^(icon|アイコン)\./i.test(f.name)) ch.iconId = f.id, ch.ik = "i_" + f.id + "_" + f.modifiedTime; else if (i > 0 && /^(header|banner|ヘッダー)\./i.test(f.name)) ch.banId = f.id, ch.bk = "b_" + f.id + "_" + f.modifiedTime; return; }
+    fs.forEach(f => { if (/json/.test(f.mimeType)) { { const mm = f.name.match(/^(.*)\.(?:live_)?chat\.json$/i); if (mm) chats.push([ch, mm[1], f]); } return; } if (/^image\//.test(f.mimeType)) { if (i > 0 && /^(icon|アイコン)\./i.test(f.name)) ch.iconId = f.id, ch.ik = "i_" + f.id + "_" + f.modifiedTime; else if (i > 0 && /^(header|banner|ヘッダー)\./i.test(f.name)) ch.banId = f.id, ch.bk = "b_" + f.id + "_" + f.modifiedTime; return; }
       const m = f.videoMediaMetadata || {}; vids.push({ id: f.id, name: f.name, mime: f.mimeType, size: +f.size || 0, t: f.createdTime, dur: m.durationMillis ? m.durationMillis / 1000 : 0, w: m.width || 0, h: m.height || 0, tl: f.thumbnailLink || "", ch: ch }); }); });
   chats.forEach(([ch, b, f]) => { const v = vids.find(x => x.ch === ch && x.name.replace(/\.[^.]+$/, "") === b); if (v) v.chat = { id: f.id, m: f.modifiedTime }; });
   const old = {}; (CH || []).forEach(x => old[x.id] = x); chs.forEach(x => { const o = old[x.id]; if (o) { if (o.ik && o.ik === x.ik) x.icon = o.icon; if (o.bk && o.bk === x.bk) x.ban = o.ban; } });
@@ -657,12 +657,27 @@ document.addEventListener("keydown", e => { if (PAGE !== "watch" || e.metaKey ||
 let CHAT = null;
 const chatOff = () => { try { return localStorage.getItem("mt_chatoff") === "1"; } catch (e) { return false; } };
 const setChatOff = b => { try { b ? localStorage.setItem("mt_chatoff", "1") : localStorage.removeItem("mt_chatoff"); } catch (e) {} };
+function parseChatText(tx){ let j = null; try { j = JSON.parse(tx); } catch (e) {}
+  if (j && !Array.isArray(j) && Array.isArray(j.comments)) return parseChat(j);
+  const objs = j ? (Array.isArray(j) ? j : [j]) : tx.split(/\r?\n/).filter(l => l.trim()).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean);
+  if (objs.some(o => o.replayChatItemAction || o.addChatItemAction)) return parseYT(objs);
+  return parseChat(j); }
+const ytImg = e => { const t = e.image && e.image.thumbnails, u = t && t.length && t[t.length - 1].url; return u && /^https:\/\//.test(u) ? u : ""; };
+function parseYT(objs){ const out = [];
+  objs.forEach(o => { const r = o.replayChatItemAction || o, off = Math.max(0, +(r.videoOffsetTimeMsec || 0) / 1000);
+    (r.actions || [o]).forEach(a => { const it = a.addChatItemAction && a.addChatItemAction.item; if (!it) return;
+      const mem = it.liveChatMembershipItemRenderer, m = it.liveChatTextMessageRenderer || it.liveChatPaidMessageRenderer || mem || it.liveChatPaidStickerRenderer; if (!m) return;
+      const runs = (m.message && m.message.runs) || (m.headerSubtext && m.headerSubtext.runs) || [];
+      const fr = runs.map(x => x.emoji ? (x.emoji.isCustomEmoji && ytImg(x.emoji) ? [(x.emoji.shortcuts || [])[0] || "", "", ytImg(x.emoji)] : [x.emoji.emojiId || (x.emoji.shortcuts || [])[0] || ""]) : [x.text || ""]);
+      const amt = m.purchaseAmountText && m.purchaseAmountText.simpleText; if (amt) fr.unshift(["💰" + amt + " "]); if (mem && !runs.length) fr.push(["🎉 メンバー"]);
+      out.push([off, (m.authorName && m.authorName.simpleText) || "?", amt ? "#ffca28" : mem ? "#2ba640" : "", fr]); }); });
+  return out.sort((a, b) => a[0] - b[0]); }
 function parseChat(j){ const cs = j && (Array.isArray(j) ? j : j.comments); if (!Array.isArray(cs)) throw new Error("チャットのファイルじゃないみたい");
   return cs.map(c => { const m = c.message || {}, u = c.commenter || {}, col = /^#[0-9a-f]{3,8}$/i.test(m.user_color || "") ? m.user_color : "";
     const fr = (m.fragments && m.fragments.length ? m.fragments : [{ text: m.body || "" }]).map(f => f.emoticon && f.emoticon.emoticon_id ? [f.text || "", String(f.emoticon.emoticon_id)] : [f.text || ""]);
     return [+c.content_offset_seconds || 0, u.display_name || u.name || "?", col, fr]; }).sort((a, b) => a[0] - b[0]); }
 function chatEl(c){ const d = document.createElement("div"); d.className = "cm";
-  d.innerHTML = '<b style="color:' + (c[2] || "hsl(" + hue(c[1]) + ",70%,65%)") + '">' + esc(c[1]) + "</b>" + c[3].map(f => f[1] ? '<img src="https://static-cdn.jtvnw.net/emoticons/v2/' + encodeURIComponent(f[1]) + '/default/dark/1.0" alt="' + esc(f[0]) + '" title="' + esc(f[0]) + '">' : esc(f[0])).join(""); return d; }
+  d.innerHTML = '<b style="color:' + (c[2] || "hsl(" + hue(c[1]) + ",70%,65%)") + '">' + esc(c[1]) + "</b>" + c[3].map(f => f[2] ? '<img src="' + esc(f[2]) + '" alt="' + esc(f[0]) + '" title="' + esc(f[0]) + '">' : f[1] ? '<img src="https://static-cdn.jtvnw.net/emoticons/v2/' + encodeURIComponent(f[1]) + '/default/dark/1.0" alt="' + esc(f[0]) + '" title="' + esc(f[0]) + '">' : esc(f[0])).join(""); return d; }
 function placeChat(){ const c = $("chat"), up = document.querySelector(".upn"), pb = $("pwrap"); if (!c || !up || !pb) return;
   if (innerWidth > 1016) { if (c.parentNode !== up) up.insertBefore(c, up.firstChild); } else if (c.previousElementSibling !== pb) pb.after(c); }
 addEventListener("resize", placeChat);
@@ -672,7 +687,7 @@ async function mountChat(v){ CHAT = null; let c = $("chat"); const b = $("aChat"
   c.innerHTML = '<div class="chh"><b>チャットのリプレイ</b><button id="chX" title="閉じる">×</button></div><div class="chl" id="chl"><div class="chm">チャットを読みこみ中…</div></div><button class="chnew" id="chNew">↓ 最新のチャットへ</button>'; placeChat();
   $("chX").onclick = () => { setChatOff(true); mountChat(v); toast("チャットを閉じたよ（「チャット」ボタンでまた出せるよ）"); };
   const my = v.id, key = "c_" + v.chat.id + "_" + v.chat.m; let arr = await IDB.get(key);
-  if (!arr) { try { arr = parseChat(await (await gfetch(GAPI + "/" + v.chat.id + "?alt=media")).json()); IDB.put(key, arr); } catch (e) { if ($("chl")) $("chl").innerHTML = '<div class="chm">チャットを読みこめなかったよ（' + esc(e.message) + "）</div>"; return; } }
+  if (!arr) { try { arr = parseChatText(await (await gfetch(GAPI + "/" + v.chat.id + "?alt=media")).text()); IDB.put(key, arr); } catch (e) { if ($("chl")) $("chl").innerHTML = '<div class="chm">チャットを読みこめなかったよ（' + esc(e.message) + "）</div>"; return; } }
   const l = $("chl"); if (curId !== my || !l) return;
   CHAT = { arr: arr, shown: -1, stick: true }; l.innerHTML = arr.length ? "" : '<div class="chm">チャットがないみたい</div>';
   l.onscroll = () => { if (!CHAT) return; CHAT.stick = l.scrollTop + l.clientHeight >= l.scrollHeight - 40; $("chNew").classList.toggle("on", !CHAT.stick); };
@@ -686,7 +701,7 @@ function syncChat(reset){ const C = CHAT, l = $("chl"); if (!C || !l) return; co
 V.addEventListener("timeupdate", () => syncChat(false));
 V.addEventListener("seeked", () => syncChat(false));
 function attachChat(v){ const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json"; i.onchange = async () => { const f = i.files[0]; if (!f) return;
-  try { toast("チャットを確認中…", 8000); const arr = parseChat(JSON.parse(await f.text())); if (!arr.length) throw new Error("コメントが入ってないみたい");
+  try { toast("チャットを確認中…", 8000); const arr = parseChatText(await f.text()); if (!arr.length) throw new Error("コメントが入ってないみたい");
     toast("チャットをドライブに保存中…", 30000);
     const init = await gfetch(GUP + "?uploadType=resumable&fields=id,modifiedTime", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "application/json" }, body: JSON.stringify({ name: v.name.replace(/\.[^.]+$/, "") + ".chat.json", parents: [v.ch.id], mimeType: "application/json" }) });
     const loc = init.headers.get("Location"); if (!loc) throw new Error("upload");
